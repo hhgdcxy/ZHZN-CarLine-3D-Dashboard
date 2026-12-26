@@ -5,10 +5,13 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {STATIONS} from './simulation.js'
 const PI=Math.PI
-async function rawData(key){
-  const compressed=globalThis.EV04_FILES?.[key]
+export async function rawData(key,files=globalThis.EV04_FILES){
+  const compressed=files?.[key]
   if(!compressed)return (await fetch('./assets/'+key+'.glb')).arrayBuffer()
-  const data=Uint8Array.from(atob(compressed),c=>c.charCodeAt(0))
+  // Direct writes avoid allocating an intermediate JS array for each GLB.
+  const binary=atob(compressed)
+  const data=new Uint8Array(binary.length)
+  for(let i=0;i<binary.length;i++)data[i]=binary.charCodeAt(i)
   const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))
   return new Response(stream).arrayBuffer()
 }

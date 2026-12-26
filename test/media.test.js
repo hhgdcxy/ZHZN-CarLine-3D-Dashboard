@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {existsSync,readFileSync} from 'node:fs'
+import {existsSync,readFileSync,readdirSync} from 'node:fs'
+import {rawData} from '../src/render.js'
 
 // Match the two committed video streams to the Blender timelines. These files
 // are conventional, non-fragmented MP4, with one silent AVC video track each.
@@ -32,13 +33,21 @@ for(const [name,width,height,frames] of videos)test(name+' has a complete 30 fps
   assert.equal(bytes,file.readUInt32BE(data-4)-8)
 })
 
-test('Local README links resolve and the offline page embeds its models',()=>{
+test('Local README links resolve and the offline page embeds its models',async()=>{
   const doc=readFileSync('README.md','utf8')
   for(const [,target] of doc.matchAll(/\]\(([^)]+)\)/g)){
     if(!target.includes('://'))assert.ok(existsSync(target),target)
   }
   const html=readFileSync('index.html','utf8')
-  assert.match(html,/globalThis\.EV04_FILES=/)
+  const embedded=html.match(/globalThis\.EV04_FILES=(\{[^\n]+\});\n/)
+  assert.ok(embedded,'Expected embedded GLB dictionary')
+  const files=JSON.parse(embedded[1])
+  const names=readdirSync('assets').filter(n=>n.endsWith('.glb')).sort()
+  assert.deepEqual(Object.keys(files).map(k=>k+'.glb').sort(),names)
+  for(const name of names){
+    const buffer=await rawData(name.slice(0,-4),files)
+    assert.equal(Buffer.compare(Buffer.from(buffer),readFileSync('assets/'+name)),0,name)
+  }
   assert.doesNotMatch(html,/<script\b[^>]*\bsrc=|<link\b[^>]*\brel="stylesheet"/i)
-  assert.equal(new Set(Array.from(html.split('<script>')[0].matchAll(/\sid="([^"]+)"/g),m=>m[1])).has('vinTrace'),true)
+  assert.match(html.split('<script>')[0],/\sid="vinTrace"/)
 })
