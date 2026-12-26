@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
 import {axisResults,command,eventsFor,electricSamples,insulationReading,lineAt,lineTotals,productionTime,
-  stationReading,vehicleRecords,wallTime,shiftCSV,SHIFT,stamp,measurement} from '../src/telemetry.js'
+  stationReading,recordPage,vehicleRecord,vehicleRecords,wallTime,shiftCSV,SHIFT,stamp,measurement} from '../src/telemetry.js'
 import {vin,TAKT} from '../src/simulation.js'
 
 test('Shift output, target, last hour, and OEE use a single accounting interval',()=>{
@@ -116,4 +116,58 @@ test('A long presentation resets the shift counters, never the VIN sequence',()=
     assert.ok(Number.isFinite(start.oee))
     assert.equal(lineTotals(lineAt(t+TAKT,[],l)).total,1)
   }
+})
+
+test('Per-car CSV matches its shift row exactly, and unavailable records cannot leak into a replay',()=>{
+  const stop=command(105,[],1)
+  const resumed=command(stop.t+37,stop.stops,0)
+  for(const lane of [0,1]){
+    const s=lineAt(1555,resumed.stops,lane)
+    const list=vehicleRecords(s),all=shiftCSV(s).split('\r\n')
+    assert.equal(vehicleRecord(s,list[0].n+1),null)
+    assert.equal(vehicleRecord(s,list.at(-1).n-1),null)
+    assert.equal(vehicleRecord(s,NaN),null)
+    for(const [i,r] of list.entries()){
+      const record=vehicleRecord(s,r.n)
+      assert.equal(record.serial,r.serial)
+      assert.ok(record.pack.time<record.wheel.time&&record.wheel.time<record.insulationTime&&record.insulationTime<record.time)
+      assert.deepEqual(shiftCSV(s,[record]).split('\r\n'),[all[0],all[i+1]])
+    }
+  }
+})
+
+test('Paged history finds every released VIN, supports suffixes and filters documented rework',()=>{
+  const stop=command(105,[],1)
+  const resume=command(stop.t+19,stop.stops,0)
+  for(const lane of [0,1]){
+    const s=lineAt(2518,resume.stops,lane)
+    const all=vehicleRecords(s)
+    const found=recordPage(s,{query:all.at(-1).serial.toLowerCase(),page:4})
+    assert.equal(found.page,0)
+    assert.deepEqual(found.items,[all.at(-1)])
+    assert.deepEqual(recordPage(s,{query:'  '+all[21].serial.slice(-3)+' '}).items,[all[21]])
+    const retry=recordPage(s,{rework:true})
+    assert.equal(retry.count,lineTotals(s).rejected)
+    assert.deepEqual(retry.items,all.filter(r=>!r.firstPass))
+    if(!lane)assert.equal(retry.items[0].pack.retry,true)
+    const ids=Array.from({length:recordPage(s).pages},(_,page)=>recordPage(s,{page}).items.map(e=>e.n)).flat()
+    assert.deepEqual(ids,all.map(e=>e.n))
+    assert.equal(recordPage(s,{query:'EV-UNKNOWN'}).count,0)
+  }
+  const empty=recordPage(lineAt(SHIFT.duration-SHIFT.history),{page:8})
+  assert.deepEqual(empty,{page:0,pages:1,count:0,items:[]})
+})
+
+test('A second interlock on the same battery cycle preserves the latest inspection result',()=>{
+  const initial=command(0,[],1)
+  const first=command(initial.t+7,initial.stops,0)
+  const second=command(first.t,first.stops,1)
+  assert.equal(axisResults(lineAt(second.t+1,second.stops)).failed,true)
+  const released=command(second.t+14,second.stops,0)
+  const tool=axisResults(lineAt(released.t+1,released.stops))
+  assert.equal(tool.retry,true)
+  assert.equal(tool.time,released.t)
+  const s=lineAt(released.t+503,released.stops)
+  assert.equal(vehicleRecord(s,tool.n).pack.time,released.t)
+  assert.equal(lineTotals(s).rejected,3)
 })

@@ -228,7 +228,6 @@ export function createRenderer(canvas,layout,assets){
   let lastExtent=-1
   function draw(camera,t,at){
     camera.updateMatrixWorld()
-    root.updateMatrixWorld()
     frustum.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     for(const batch of batchList)batch.count=0
     for(const o of extras)o.visible=false
@@ -250,7 +249,9 @@ export function createRenderer(canvas,layout,assets){
     targetLight.set(Math.round(at.x/grid)*grid,0,Math.round(at.z/grid)*grid)
     sunlight.target.position.copy(targetLight)
     sunlight.position.copy(targetLight).addScaledVector(sunOffset,Math.max(1,extent/63))
+    // Preorder visits the parent first. Skip matrices for closed halls and hidden kits.
     root.traverseVisible(o=>{
+      o.updateWorldMatrix(false,false)
       const {asset,paint,shadow,fx,sign,alert,ring}=o.userData
       if(asset){
         if(oRange[asset][quality]<Infinity&&eye.distanceToSquared(scratchPoint.setFromMatrixPosition(o.matrixWorld))>oRange[asset][quality])return

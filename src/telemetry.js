@@ -129,7 +129,7 @@ export function axisResults(s,kind='pack',specificCycle=null){
   const cfg=LIMITS[kind]
   const cycle=specificCycle??stationCycle(s,cfg.phase)
   const r=row(s,cycle,cfg.station,cfg.phase)
-  const hold=kind==='pack'&&!s.line&&s.stops.find(h=>h.type===1&&h.cycle===cycle&&h.start<=s.wall)
+  const hold=kind==='pack'&&!s.line&&s.stops.findLast(h=>h.type===1&&h.cycle===cycle&&h.start<=s.wall)
   const retry=!!hold&&hold.end!==null&&s.wall>=hold.end
   const values=Array.from({length:cfg.count},(_,i)=>measurement(kind,r.n,i,!!hold&&!retry))
   const deltas=values.map(n=>rounded(n-cfg.target))
@@ -197,21 +197,38 @@ export function eventsFor(s,count=8){
 }
 
 // Join completed vehicles to their earlier station cycles by serial number, not by wall time.
+export function vehicleRecord(s,n,totals=lineTotals(s)){
+  if(!Number.isInteger(n)||n<totals.first||n>totals.last)return null
+  const c=totals.from+(n-totals.first)
+  const item=row(s,c,7,TAKT)
+  const pack=axisResults(s,'pack',c-4),wheel=axisResults(s,'wheel',c-2)
+  const insulationTime=row(s,c-1,6,LIMITS.insulation.phase).time
+  return {...item,pack,wheel,insulation:insulationReading(n),insulationTime,firstPass:!totals.reworked.has(n)}
+}
 export function vehicleRecords(s,limit=Infinity){
   const totals=lineTotals(s),out=[]
-  for(let c=s.cycle-1;c>=totals.from&&out.length<limit;c--){
-    const item=row(s,c,7,75)
-    const pack=axisResults(s,'pack',c-4),wheel=axisResults(s,'wheel',c-2)
-    const insulation=insulationReading(item.n)
-    out.push({...item,pack,wheel,insulation,firstPass:!totals.reworked.has(item.n)})
-  }
+  for(let n=totals.last;n>=totals.first&&out.length<limit;n--)out.push(vehicleRecord(s,n,totals))
   return out
 }
-export function shiftCSV(s){
+// Return only one page of full measurements. A shift can contain hundreds of cars.
+export function recordPage(s,filter={},totals=lineTotals(s)){
+  const query=(filter.query||'').trim().toUpperCase().replace(/^EV[- ]?/,'')
+  const ids=[]
+  for(let n=totals.last;n>=totals.first;n--){
+    if(filter.rework&&!totals.reworked.has(n))continue
+    if(!query||(/^\d+$/.test(query)&&pad(n,6).endsWith(query)))ids.push(n)
+  }
+  const size=12,pages=Math.max(1,Math.ceil(ids.length/size))
+  const page=clamp(Math.floor(filter.page||0),0,pages-1)
+  const items=ids.slice(page*size,(page+1)*size).map(n=>vehicleRecord(s,n,totals))
+  return {count:ids.length,items,page,pages}
+}
+
+export function shiftCSV(s,records=vehicleRecords(s)){
   const header=['产线','仿真下线时间','车号','一次通过','绝缘电阻(MΩ)','电池07轴首拧(N·m)',
     ...Array.from({length:16},(_,i)=>'电池'+axisName('pack',i)+'终拧(N·m)'),
     ...Array.from({length:20},(_,i)=>'轮毂'+axisName('wheel',i)+'(N·m)')]
-  const rows=vehicleRecords(s).map(r=>[s.line?'B':'A',stamp(r.time),r.serial,r.firstPass?'通过':'复检',r.insulation,
+  const rows=records.map(r=>[s.line?'B':'A',stamp(r.time),r.serial,r.firstPass?'通过':'复检',r.insulation,
     r.pack.retry?111.2:r.pack.values[6],...r.pack.values,...r.wheel.values])
   return '\uFEFF'+[header,...rows].map(r=>r.join(',')).join('\r\n')
 }

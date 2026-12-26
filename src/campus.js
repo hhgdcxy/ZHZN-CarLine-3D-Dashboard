@@ -1,3 +1,4 @@
+import {SLOT,colourOf,handover} from './flow.js'
 import {createProcesses} from './process.js'
 import {Vector3} from 'three'
 import {SECTORS,HALLS,slotInUse,chargeConnected,chargingRows,carparkRows,outboundY,trackStart} from './campusPlan.js'
@@ -258,49 +259,60 @@ export function createCampus(parent,kit){
   }
   for(const s of [-1,1])sign(power,'room',s<0?'ESS   /   储能站':'COOLING   /   冷却水站',s*21.888,-26.943,1.931,10.336,.993)
   const bridges=region('18 · 跨厂输送连廊')
-  const routes=[]
-  function skywalk(x,y,length,yaw,lane,offset,kind,tint){
+  const routes=[],observationPanels=[]
+  function skywalk(x,y,length,yaw,lane,firstSlot,kind,tint){
     const hall=empty(bridges,x,y,0,yaw)
+    const front=empty(hall)
+    if(firstSlot===SLOT.bridge){
+      observationPanels.push({front,lane})
+      groups.set(front,'外立面 · 总装接车连廊')
+    }
     const spanCount=Math.round(length/16)
     for(let j=0;j<spanCount;j++){
       const unit=length/spanCount
       const at=unit*(j+.5)-length/2
-      item(hall,'SkyBridge',at,0,0,0,tint).scale.x=unit/16
+      item(hall,'SkyBridge',at,0,0).scale.x=unit/16
+      item(front,'BridgeFront',at,0,0,0,tint).scale.x=unit/16
+      item(hall,'BridgeBack',at,0,0,0,tint).scale.x=unit/16
     }
     for(const s of [-1,1])item(hall,'BridgePier',s*(length*.5-.744),0,0)
     if(length>35)for(const x of [-16.48,16.48])item(hall,'BridgePier',x,0,0)
-    if(kind!=='floor')sign(hall,'room',kind==='body'?'BIW   /   焊装转运':'PBS   /   涂装车身',0,-2.216,9.228,11.018,.447)
+    if(kind!=='floor')sign(front,'room',kind==='body'?'BIW   /   焊装转运':'PBS   /   涂装车身',0,-2.271,9.228,9.142,.447)
     for(let j=0;j<spanCount;j++){
       const conveyor=empty(hall,0,0,6.617)
       const modules=kind==='floor'?['StampedFloor']:['BodySkid','BodyFloor','BodyFrame',...(kind==='paint'?['BareSkins']:[])]
       const product=modules.map(name=>item(conveyor,name,0,0,0,0,'#c1cad0'))
+      const slot=firstSlot+j
       operations.push((_,lines)=>{
         const s=lines[lane]
-        const n=vin(s,j-offset,lane)
-        conveyor.position.x=length*((j+s.phase/TAKT)/spanCount-.5)
-        if(kind==='paint')for(const m of product)m.userData.paint=paints[(n+3)%paints.length]
+        const n=vin(s,slot,lane)
+        conveyor.userData.vin=n
+        conveyor.position.x=slot===SLOT.bridge?handover(s).bridgeX-x:length*((j+s.phase/TAKT)/spanCount-.5)
+        if(kind==='paint')for(const m of product)m.userData.paint=colourOf(n)
       })
-      routes.push({conveyor,lane,kind})
+      routes.push({conveyor,lane,kind,slot,product})
     }
   }
   for(let l=0;l<2;l++){
-    skywalk(22,l?106:90,16.3,PI,l,22,'floor','#ffc938')
-    skywalk(-82,l?106:90,16.3,PI,l,18,'body','#ff6933')
-    skywalk(l?-137:-160,49.11,44.64,-PI/2,l,16,'paint','#3cb39e')
-    skywalk(-93.79,l?7.5:-6,15.479,0,l,6,'paint','#f8bd17')
+    skywalk(22,l?106:90,16.3,PI,l,SLOT.floor,'floor','#ffc938')
+    skywalk(-82,l?106:90,16.3,PI,l,SLOT.whiteBridge,'body','#ff6933')
+    skywalk(l?-137:-160,49.11,44.64,-PI/2,l,SLOT.paintBridge,'paint','#3cb39e')
+    skywalk(-93.79,l?7.5:-6,15.479,0,l,SLOT.bridge,'paint','#f8bd17')
   }
   const process=createProcesses(insides,kit)
   function update(t,lines,opt={}){
     const index=opt.campus??-1
     root.visible=index>=0&&!opt.single
     if(!root.visible)return
+    for(const {front,lane} of observationPanels)front.visible=!(opt.transfer&&lane===opt.selectedLine)
     for(const i of [...HALLS,4]){
-      const closed=opt.snapshot||!!opt.roofOn||(index!==i&&index!==0)
+      const paired=opt.transfer&&(i===4||i===5)
+      const closed=opt.snapshot||!!opt.roofOn||(!paired&&index!==i&&index!==0)
       covers[i].visible=closed
       if(insides[i])insides[i].visible=opt.snapshot||!closed
     }
     for(const op of operations)op(t,lines,opt)
     process.update(t,lines)
   }
-  return {root,process,groups,anchors,zones,covers,insides,panels,occupancy,testCars,charging,staticCars,pool,gates,trucks,routes,refine,update}
+  return {root,process,groups,anchors,zones,covers,insides,panels,occupancy,testCars,charging,staticCars,pool,gates,trucks,routes,observationPanels,refine,update}
 }

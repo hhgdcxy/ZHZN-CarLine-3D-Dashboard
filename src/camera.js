@@ -2,6 +2,7 @@ import {Vector3,PerspectiveCamera,Raycaster,Box3,Vector2} from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {ease,STATIONS,clamp} from './simulation.js'
 import {LINES} from './layout.js'
+import {TRANSFER,SLOT} from './flow.js'
 import {SECTORS,sitePoint} from './campusPlan.js'
 // Display coordinates are Y-up. Blender and the factory arrangement use Z-up.
 const shots=[
@@ -20,7 +21,6 @@ export function createRig(canvas,onManual){
   orbit.maxPolarAngle=Math.PI*.495
   orbit.zoomSpeed=1.09;orbit.rotateSpeed=.605;orbit.panSpeed=.694
   let flight=null
-  let lastShot=null
   orbit.addEventListener('start',()=>{flight=null;onManual()})
   function resize(){
     camera.aspect=innerWidth/innerHeight
@@ -30,7 +30,6 @@ export function createRig(canvas,onManual){
   resize()
   function to(target,eye,duration=.99){
     const end=vec(eye),at=vec(target)
-    lastShot=[target,eye]
     if(!duration){
       camera.position.copy(end);orbit.target.copy(at);orbit.update()
       flight=null
@@ -80,6 +79,29 @@ export function createRig(canvas,onManual){
     const d=mode==='top'?[0,distance,.044]:mode==='front'?[distance,.38*distance,0]:[0,.389*distance,distance]
     to(at,d.map((v,k)=>at[k]+v),duration)
   }
+  function facade(i,duration=1){
+    const [x,y,w,h,height]=SECTORS[i].bounds
+    const span=Math.max(w/(1.5*camera.aspect),h*.64)
+    to([x,height*.46,-y],[x+span*.94,height+span*.71,-y+h*.5+span*1.49],duration)
+  }
+  function visit({slot,sector},lane){
+    // Cut between non-contiguous time samples instead of flying through machines.
+    const duration=0
+    if(sector===2||sector===3){
+      const [at,eye]=SECTORS[sector].shots[1].map(sitePoint)
+      at[2]-=lane*16;eye[2]-=lane*16
+      return to(at,eye,duration)
+    }
+    if(sector===5){
+      const z=-LINES[lane]
+      const out=slot===SLOT.outbound,span=slot===SLOT.bridge
+      const x=out?TRANSFER.send:span?(TRANSFER.to+TRANSFER.from)*.5:TRANSFER.receive
+      const y=span?7.763:out?4.932:4.113
+      return to([x,y,z],[x+(span?4.71:lane?11.12:8.36),y+(span?.71:3.314),z+(span?10.371:lane?11.04:14.1)],duration)
+    }
+    if(slot===5)return wheel(lane,duration)
+    station(slot,lane,false,duration)
+  }
   function chase(p,dt,reset=false){
     const {x,y,yaw}=p
     const a=Math.cos(yaw),b=Math.sin(yaw)
@@ -91,6 +113,7 @@ export function createRig(canvas,onManual){
     orbit.target.lerp(vec(target),k)
   }
   function standard(mode,options){
+    if(mode==='3d'&&options.campus>0&&options.roof)return facade(options.campus)
     if(options.campus>=0)return campus(options.campus,options.siteAngle,mode)
     const {selected:i,selectedLine:line,single,explode,focus,zone:region}=options
     if(mode==='3d'){
@@ -156,11 +179,11 @@ export function createRig(canvas,onManual){
     return hit
   }
   zone(0,0)
-  function wheel(line){
+  function wheel(line,duration=0){
     // Sightline from forward of the left front wheel, between the operator and the spindle.
     const x=STATIONS[5].x+1.48,z=-LINES[line]
-    to([x,.932,z+1.143],[x+1.326,1.499,z+1.987],.899)
+    to([x,.932,z+1.143],[x+1.326,1.499,z+1.987],duration)
   }
-  const rig={camera,orbit,campus,pickCampus,chase,wheel,to,zone,station,explode,standard,follow,update,resize,pick,get isMoving(){return !!flight}}
+  const rig={camera,orbit,campus,facade,visit,pickCampus,chase,wheel,to,zone,station,explode,standard,follow,update,resize,pick,get isMoving(){return !!flight}}
   return rig
 }

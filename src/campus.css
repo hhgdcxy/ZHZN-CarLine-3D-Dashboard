@@ -64,3 +64,20 @@
 .has-board.compactNav #tools #quality{min-width:73px;font-size:14px;padding-left:8px;margin-left:3px}
 .has-board.compactNav #siteToggle:before{display:none}
 .has-board #alerts{top:151px}
+
+/* A single optional VIN strip replaces the station rail during a replay. */
+.in-campus #dock{width:1178px}
+#vinTrace{position:absolute;z-index:9;left:50%;transform:translateX(-50%);bottom:141px;padding:6px 8px 6px 13px;display:flex;gap:10px;align-items:center}
+.in-campus #vinTrace{bottom:126px}
+#traceName{display:grid;grid-template-columns:14px 1fr;align-items:center;column-gap:8px;min-width:137px;border-right:1px solid #d5dce0}
+#traceName i{width:14px;height:14px;border-radius:50%;border:1px solid #1429392e}
+#traceName strong{font:700 17px Consolas,monospace;letter-spacing:.3px}
+#traceName small{grid-column:2;color:#536370;font-size:13px;white-space:nowrap}
+#visits{display:flex;align-items:center;gap:3px}
+#visits button{font-size:14px;font-weight:600;height:48px;padding:0 11px}
+#visits button small{display:block;font:13px Consolas,monospace;color:#627483;margin-top:3px}
+#visits button.on small{color:#594713}
+#vinTrace>[data-act]{font:24px Arial;width:34px;height:40px}
+#vinTrace button:disabled{color:#a4a9ad;cursor:not-allowed}
+#vinTrace button:disabled small{color:#8c9196}
+.in-campus #tools .switch[hidden]{display:none}

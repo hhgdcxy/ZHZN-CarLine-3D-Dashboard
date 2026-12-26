@@ -115,3 +115,34 @@
 #axisFault:before,#axisFault:after{position:absolute;content:"";left:50%;transform:translateX(-50%);background:#ff543a}
 #axisFault:before{top:-36px;height:36px;width:2px}
 #axisFault:after{top:-43px;width:10px;height:10px;border:2px solid white;border-radius:50%;box-shadow:0 0 8px #ff3e00}
+
+/* The history inspector stays inside the original left column. */
+.panel button.recordLink{display:block;width:100%;border-radius:0;text-align:left;padding:0}
+.recordLink .mRow>span:nth-child(2){color:#f7d562}
+.panel button.recordLink:hover,.panel button.recordLink:focus-visible{background:#ffce241b}
+.recordTop,.recordTabs,.recordFoot{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:14px}
+.recordTop{margin-top:5px}
+.panel button.recordBack,.recordFoot button,.recordTabs button{color:#ffda61;padding:3px 6px;height:29px;font-size:14px}
+.recordTabs{margin:6px 0 2px}
+.recordTabs button,.recordFoot button{flex:1;background:#ffffff14;color:#eaf1f8}
+.recordTabs button[aria-pressed="true"],.recordFoot button:last-child{color:#16212b;background:#ffd036;font-weight:650}
+.recordFoot{padding:6px 14px 12px}
+.recordFoot span{color:#ccd6db;font-size:13px;flex:1;text-align:center}
+.recordFoot button:hover,.recordTabs button:hover{background:#ffe081;color:#111}
+.recordFoot button{height:34px}
+.retryNote{line-height:1.6;color:#ffd152;font-size:13px;padding:4px 0}
+.metricDetails[data-kind="record"] .mRow{height:17.8px}
+.metricDetails[data-kind="record"] .mPair{height:26px;font-size:14px}
+.metricDetails[data-kind="record"] .mBody{padding-bottom:2px}
+
+/* Search and paging stay within the left rail, even during a shift change. */
+.metricDetails .reading b .historyTotal{display:inline;color:inherit}
+.metricDetails .mPair b span{color:inherit}
+.historyTools,.historyPage{display:flex;align-items:center;gap:9px;justify-content:space-between;margin:6px 0}
+.historyTools input{min-width:0;flex:1;background:#10191f80;color:white;border:1px solid #dfeaf03b;border-radius:4px;height:30px;padding:0 8px;font-size:14px;outline-color:var(--sun);color-scheme:dark}
+.historyTools input::placeholder{color:#b9c5cd}
+.historyPage span{color:#cbd7de;font-size:13px}
+.historyTools button,.historyPage button{background:#ffffff12;height:29px;padding:0 9px!important}
+.historyTools button[aria-pressed="true"]{color:#161d23;background:var(--sun);font-weight:600}
+.historyPage button:disabled{opacity:.38;cursor:default}
+.historyRows{min-height:252px}

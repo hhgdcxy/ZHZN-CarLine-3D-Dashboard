@@ -12,6 +12,7 @@ __pycache__/
 model/pose.json
 model/campus.json
 model/hub-motion.json
+model/sequence.json
 preview/archive/
 dist/
 .env

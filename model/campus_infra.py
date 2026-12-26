@@ -2,20 +2,23 @@
 box((0,0,6.033),(16.01,4.169,.364),'iron')
 box((0,0,9.801),(16.188,4.358,.239),'enamel')
 for s in (-1,1):
-    box((0,s*2.074,8.019),(15.998,.073,2.975),'laminated')
-    for z,depth,color in [(6.348,.481,'facade'),(6.596,.149,'paint'),(9.213,.752,'enamel'),(9.791,.216,'iron')]:
-        box((0,2.082*s,z),(16.08,.173,depth),color)
     box((0,s*1.723,9.441),(15.93,.101,.09),'ice')
     box((0,s*1.18,6.409),(16,.117,.376),'iron')
+for i in range(33):
+    rod(((i-16)*.49,-1.166,6.497),((i-16)*.49,1.166,6.497),.115,'satin',8)
+for j in range(13):box((0,(j-6)*.318,9.961),(16.014,.046,.088),'zinc')
+group('SkyBridge')
+# Remove only the observer-facing panel in a transfer close-up.
+for s in (-1,1):
+    box((0,s*2.074,8.019),(15.998,.073,2.975),'laminated')
+    for z,depth,color in [(6.348,.481,'facade'),(6.596,.149,'paint'),(9.213,.752,'midnight'),(9.791,.216,'iron')]:
+        box((0,2.082*s,z),(16.08,.173,depth),color)
     for j in range(9):
         x=j*2-8
         box((x,2.103*s,7.92),(.114,.275,3.411),'zinc')
         if j==8:continue
         beam((x,s*2.179,6.556 if j%2 else 8.966),(x+2,s*2.179,8.966 if j%2 else 6.556),.103,.115,'iron')
-for i in range(33):
-    rod(((i-16)*.49,-1.166,6.497),((i-16)*.49,1.166,6.497),.115,'satin',8)
-for j in range(13):box((0,(j-6)*.318,9.961),(16.014,.046,.088),'zinc')
-group('SkyBridge')
+    group('BridgeFront' if s<0 else 'BridgeBack')
 for s in (-1,1):
     pilaster(0,1.781*s,0,5.757,.43)
     beam((0,s*1.781,4.401),(0,s*.466,5.832),.278,.241,'iron')
@@ -147,4 +150,56 @@ for s in (-1,1):
         box((s*5.877,0,z),(.167,3.32,.162),'iron')
     for j in range(11):box((s*5.887,(j-5)*.283,1.844),(.154,.148,2.964),'facade')
 group('GridBattery')
+# Paired vertical skid conveyors. Top of roller datum is the deck origin.
+for s in (-1,1):
+    for k in (-1,1):
+        x=k*2.396
+        y=s*1.565
+        box((x,y,4.567),(.237,.229,9.134),'midnight')
+        box((x,y,.119),(.55,.55,.158),'iron')
+        box((x,y-s*.136,4.178),(.096,.083,8.121),'satin')
+        for i in range(7):
+            box((x,y+s*.114,.237+.227*i),(.241,.02,.222),'yellow' if i%2 else 'graphite')
+        for j in range(2):
+            rod((x+.095*(j-.5),y-s*.246,.357),(x+.095*(j-.5),y-s*.246,8.747),.022,'iron',8)
+        rod((x-.154,y,8.887),(x+.154,y,8.887),.297,'graphite',18)
+        rod((x-.144,y,8.887),(x+.144,y,8.887),.337,'safety',18)
+        box((x,y,9.153),(.54,.742,.123),'zinc')
+        beam((x,y,7.881),(x-k*.928,y,8.855),.11,.12,'iron')
+        beam((x,y,7.981),(x,y-s*.827,8.855),.093,.111,'iron')
+    for z in (.223,3.406,6.252,8.902):
+        box((0,s*1.677,z),(5.479,.172,.183),'iron')
+    for z in (3.411,6.259):
+        box((0,s*1.78,z),(4.999,.057,.084),'safety')
+    box((0,s*1.669,8.746),(5.83,.324,.637),'midnight')
+    rod((-2.49,s*1.564,8.978),(2.49,s*1.564,8.978),.094,'zinc')
+    rod((-.621,s*1.564,8.978),(.429,s*1.564,8.978),.276,'turquoise',18)
+    for y in (-1,1):
+        box((2.396*s,.786*y,8.848),(.184,1.723,.245),'graphite')
+    box((0,1.497*s,8.368),(3.73,.13,.073),'led')
+    box((0,1.688*s,9.122),(5.904,.384,.109),'yellow')
+    # Cabinet, e-stop and three-stack beacon on the access side.
+    x=s*2.384
+    box((x,s*1.858,1.368),(.552,.353,1.234),'enamel',.048,1)
+    box((x,s*2.041,1.558),(.412,.039,.293),'graphite')
+    box((x,s*2.066,1.559),(.377,.012,.248),'spandrel')
+    for j in range(3):rod((x-.129+j*.129,s*2.03,1.283),(x-.129+j*.129,s*2.097,1.283),.039,['red','yellow','green'][j],8)
+    rod((x,s*1.89,1.89),(x,s*1.89,2.427),.027,'iron')
+    for j in range(3):rod((x,s*1.89,2.226+j*.102),(x,s*1.89,2.316+j*.102),.063,['green','yellow','ruby'][j],10)
+group('SkidLiftFrame')
+for s in (-1,1):
+    box((0,1.141*s,-.257),(5.84,.186,.391),'iron')
+    if s==-1:chevrons(0,-1.257,-.202,5.851,.067)
+    box((0,1.141*s,-.067),(5.845,.167,.067),'safety')
+    for k in (-1,1):
+        box((2.396*k,1.298*s,-.128),(.468,.216,.481),'yellow')
+        for a in (-1,1):
+            rod((k*2.396+.144*a,s*1.344,-.138),(k*2.396+.144*a,s*1.437,-.138),.086,'graphite',12)
+for x in (-2.39,-1.192,0,1.192,2.39):
+    box((x,0,-.376),(.157,2.39,.133),'zinc')
+for i in range(17):
+    x=(i-8)*.342
+    rod((x,-1.041,-.113),(x,1.041,-.113),.113,'satin',12)
+    for s in (-1,1):rod((x,.71*s,-.113),(x,.912*s,-.113),.116,'graphite',10)
+group('SkidLiftDeck')
 export_parts('campus_infra')

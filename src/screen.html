@@ -92,8 +92,8 @@
     </div>
     <div id="menu" class="white pop" hidden><div id="lineChoice"><button data-line="0">A 线 · 主装</button><button data-line="1">B 线 · 并行</button></div><div id="choices"></div></div>
     <div id="about" class="white pop" hidden>
-      <h3>纯电总装车间</h3><label class="uiSize">界面缩放 <input type="range" id="uiSize" min="70" max="100" value="81" aria-label="界面缩放"><output id="uiZoom">81%</output></label><p>172 米双线厂房 · 24 台机械臂<br>每条线 8 个工位，节拍 75 秒。看板使用模拟数据，按所选产线显示。</p>
-      <dl><dt>左键拖动</dt><dd>旋转车间</dd><dt>右键拖动</dt><dd>平移视角</dd><dt>滚轮</dt><dd>缩放</dd><dt>双击工位</dt><dd>进入单机</dd><dt>空格</dt><dd>暂停或播放</dd><dt>F / H</dt><dd>全屏 / 纯净</dd></dl>
+      <h3 id="aboutTitle">纯电总装车间</h3><label class="uiSize">界面缩放 <input type="range" id="uiSize" min="70" max="100" value="81" aria-label="界面缩放"><output id="uiZoom">81%</output></label><p id="aboutText">172 米双线厂房 · 24 台机械臂<br>每条线 8 个工位，节拍 75 秒。看板使用模拟数据，按所选产线显示。</p>
+      <dl><dt>左键拖动</dt><dd>旋转车间</dd><dt>右键拖动</dt><dd>平移视角</dd><dt>滚轮</dt><dd>缩放</dd><dt id="aboutPick">双击工位</dt><dd id="aboutAction">进入单机</dd><dt>0</dt><dd>切换厂区与总装</dd><dt>空格</dt><dd>暂停或播放</dd><dt>F / H</dt><dd>全屏 / 纯净</dd></dl>
     </div>
   </section>
   <aside id="sitePanel" class="panel" aria-label="厂区运行数据" hidden></aside>
@@ -108,12 +108,17 @@
   <div id="guideCard" class="white" hidden></div>
   <div id="details" class="white" hidden></div>
   <div id="alerts" hidden></div>
+  <nav id="vinTrace" class="white" aria-label="单车工艺追溯" hidden>
+    <div id="traceName"><i></i><strong></strong><small></small></div>
+    <div id="visits"></div><button data-act="endTrace" aria-label="退出单车追溯" title="退出追溯 (Esc)">×</button>
+  </nav>
   <section id="dock" class="white">
     <div id="controls">
       <div class="set" id="siteControls">
         <button data-act="bird">全厂鸟瞰</button>
         <button data-act="angle" id="siteAngle">近景</button>
         <button data-act="chase" id="siteChase">跟车试驾</button>
+        <button data-act="trace" id="siteTrace" title="从白车身开始，复盘同一车号的十个生产节点">单车追溯</button>
       </div>
       <div class="set">
         <button data-act="all">整线</button>

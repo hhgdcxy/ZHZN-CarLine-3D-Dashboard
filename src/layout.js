@@ -1,3 +1,4 @@
+import {SLOT,colourAt,handover,TRANSFER} from './flow.js'
 import {createCampus} from './campus.js'
 import {Group} from 'three'
 import {WHEEL,pattern,fastening} from './fastening.js'
@@ -262,7 +263,8 @@ function assemblyCell(parent,st,line){
     scan.position.set(Math.sin(s.motionTime*1.38)*2.11,0,1.429)
     dockLamps.visible=i===7&&q>.642
     dockLamps.position.set(2.464+dist,0,yCar+.66)
-    const colour=paints[(vin(s,i,line)+3)%paints.length]
+    const colour=colourAt(s,i)
+    car.root.userData.vin=vin(s,i,line)
     underCar.visible=explode<.01&&(i!==3||dist>2.5)
     underCar.position.set(dist,0,yCar+.014)
     car.root.position.set(dist,0,mix(yCar,.066,explode))
@@ -293,7 +295,7 @@ export function createLayout(){
     sign(walls,'zone',t,x,37.841,5.661,18.18,1.562)
   }
   const cells=LINES.map((_,l)=>STATIONS.map(st=>assemblyCell(arms,st,l)))
-  const moving=[]
+  const moving=[],infeed=[]
   item(rails,'CraneRail')
   const crane=item(rails,'CraneTrolley',-4.965,0,9.141)
   moving.push(t=>{crane.position.y=3.28+18.81*Math.sin(t*.037)})
@@ -307,14 +309,25 @@ export function createLayout(){
       if(i%2===0)part(log,'Operator',x-2.563,y-5.34,0,PI*.97)
       if(i%3===0)part(log,'Operator',x+1.47,y+4.758,0,-.089)
     }
-    for(const j of [1,2,3]){
+    const portal=item(log,'SkidLiftFrame',TRANSFER.receive,y,0)
+    sign(portal,'room',(l?'B':'A')+'   /   总装接车',0,-1.836,8.733,3.867,.421)
+    const deck=item(portal,'SkidLiftDeck')
+    for(let j=1;j<=-SLOT.inbound;j++){
       const product=vehicle(log)
       const u=shade(log,0,y,.037,6.3,2.576)
+      const skid=j===-SLOT.inbound?item(product.root,'BodySkid'):null
+      infeed.push({lane:l,slot:-j,product,skid,deck})
       moving.push((t,lines)=>{
         const s=lines[l]
-        const x=-35-j*10+10*s.travel
-        product.root.position.set(x,y,.56)
-        product.place(-1,0,s.travel,paints[(vin(s,-j,l)+3)%paints.length])
+        const motion=skid?handover(s):null
+        const x=motion?motion.receiveX:-35-j*10+10*s.travel
+        if(motion){
+          deck.position.z=motion.receiveZ
+          u.visible=motion.bodyInZ<1
+        }
+        product.root.position.set(x,y,motion?motion.bodyInZ:TRANSFER.low)
+        product.root.userData.vin=vin(s,-j,l)
+        product.place(-1,0,s.travel,colourAt(s,-j))
         u.position.x=x
       })
     }
@@ -325,7 +338,7 @@ export function createLayout(){
       dispatch.root.position.set(45+36*d,y,0)
       dispatch.root.visible=contact.visible=s.phase<41
       contact.position.x=dispatch.root.position.x
-      dispatch.place(8,1,d*3.6,paints[(vin(s,8,l)+3)%paints.length])
+      dispatch.place(8,1,d*3.6,colourAt(s,8))
     })
     for(let j=0;j<5;j++){
       const skid=item(rails,'Carrier',0,y,6.12)
@@ -459,5 +472,5 @@ export function createLayout(){
     if(log.visible)for(const fn of moving)fn(t,lines)
     return lines[selectedLine]
   }
-  return {root,plant,floor,log,arms,rails,roof,walls,cells,campus,update}
+  return {root,plant,floor,log,arms,rails,roof,walls,cells,campus,infeed,update}
 }

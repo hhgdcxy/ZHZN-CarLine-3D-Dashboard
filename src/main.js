@@ -1,3 +1,5 @@
+import {VISITS,transferStatus} from './flow.js'
+import {pickTrace,traceStrip} from './trace.js'
 import {SECTORS,PARK_TOUR,sectorCode,trackStart} from './campusPlan.js'
 import {lapPoint} from './routes.js'
 import {siteStats,siteBar,siteRows,panelTitle} from './sitePanel.js'
@@ -7,7 +9,7 @@ import {readAssets,createRenderer} from './render.js'
 import {createRig} from './camera.js'
 import {createLayout,LINES} from './layout.js'
 import {STATIONS,ZONES,DETAILS,TAKT,clock,serial,clamp,ease} from './simulation.js'
-import {productionTime,holdAt,command,lineAt,lineTotals,stationReading,shiftCSV,stamp} from './telemetry.js'
+import {productionTime,holdAt,command,lineAt,lineTotals,stationReading,shiftCSV,stamp,vehicleRecord} from './telemetry.js'
 import {showPanels} from './panels.js'
 const $=id=>document.getElementById(id)
 const $$=q=>Array.from(document.querySelectorAll(q))
@@ -16,8 +18,9 @@ const html=(id,s)=>$(id).innerHTML=s
 const toggle=(el,cls,value)=>el.classList.toggle(cls,!!value)
 const active=(el,yes)=>{toggle(el,'on',yes);el.setAttribute('aria-pressed',String(!!yes))}
 const display=(id,yes)=>$(id).hidden=!yes
-const defaults=()=>({t:108,speed:4,playing:true,scenario:0,selected:0,selectedLine:0,
-  campus:-1,siteAngle:0,sitePanel:false,previousBoard:true,chase:false,
+const emptyFilter=()=>({query:'',rework:false,page:0})
+const defaults=()=>({historyFilter:emptyFilter(),t:108,speed:4,playing:true,scenario:0,selected:0,selectedLine:0,
+  campus:-1,siteAngle:0,sitePanel:false,previousBoard:true,chase:false,trace:null,recordId:null,recordTool:'pack',
   board:true,zone:0,view:'3d',single:false,focus:false,roof:false,layers:false,tour:false,guide:false,
   split:false,show:[true,true,true,true],clean:false,explode:false,detail:'Pack',follow:false,
   hub:false,hubEnd:null,stops:[],torque:'pack',inspect:'',axis:null,tourTime:0,tourIndex:-1,chosen:false,hold:null})
@@ -42,12 +45,15 @@ function syncClock(){
   state.hold=productionTime(state.t,state.stops)
   state.scenario=holdAt(state.t,state.stops)?.type||0
 }
-function downloadReport(){
+function downloadReport(one=false){
   const line=lineAt(state.t,state.stops,state.selectedLine)
-  const url=URL.createObjectURL(new Blob([shiftCSV(line)],{type:'text/csv;charset=utf-8'}))
+  const record=one?vehicleRecord(line,state.recordId):null
+  if(one&&!record){notice('该车已不在当前班次内，请重新选择。',true);return}
+  const csv=shiftCSV(line,record?[record]:undefined)
+  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}))
   const a=document.createElement('a')
   a.href=url
-  a.download='总装仿真_'+(line.line?'B':'A')+'线_'+stamp(state.t).replaceAll(':','')+'.csv'
+  a.download='总装仿真_'+(line.line?'B':'A')+'线_'+(record?record.serial:stamp(state.t).replaceAll(':',''))+'.csv'
   document.body.appendChild(a);a.click();a.remove()
   setTimeout(()=>URL.revokeObjectURL(url),2000)
 }
@@ -119,7 +125,16 @@ function refresh(){
   if(brand.firstChild.nodeValue!==brandText)brand.firstChild.nodeValue=brandText
   $('brand').querySelector('small').textContent=outdoors?'良夜工业 · EV MANUFACTURING':'良夜工业 · EV FINAL ASSEMBLY'
   dataButton.textContent=outdoors?'厂区数据':'数据看板'
-  document.querySelector('[data-act="roof"]').textContent=outdoors?'厂房外观':'屋架'
+  const cover=document.querySelector('[data-act="roof"]')
+  cover.textContent=outdoors?'厂房外观':'屋架'
+  cover.hidden=outdoors&&s.campus>5
+  text('aboutTitle',brandText.trim())
+  html('aboutText',outdoors?'九个分区 · 八段跨厂输送连廊<br>点建筑或标签进入车间，打开厂区数据查看当前分区的仿真读数。':'172 米双线厂房 · 24 台机械臂<br>每条线 8 个工位，节拍 75 秒。看板使用模拟数据，按所选产线显示。')
+  text('aboutPick',outdoors?'单击建筑':'双击工位')
+  text('aboutAction',outdoors?'查看分区':'进入单机')
+  traceStrip($('vinTrace'),s.trace)
+  active($('siteTrace'),!!s.trace)
+  text('siteTrace',s.trace?'退出追溯':'单车追溯')
   display('sitePanel',outdoors&&s.sitePanel)
   if(outdoors){
     if(s.sitePanel&&$('sitePanel').dataset.area!==String(s.campus)){
@@ -139,7 +154,7 @@ function refresh(){
   display('restore',s.clean)
   display('layerPanel',s.layers)
   display('guideCard',s.guide)
-  display('hubControls',s.selected===5&&(s.single||s.focus)&&!s.guide&&!s.explode&&!s.tour&&!s.follow&&!s.layers)
+  display('hubControls',s.selected===5&&(s.single||s.focus)&&!s.guide&&!s.explode&&!s.tour&&!s.follow&&!s.layers&&!s.trace)
   text('hubView',s.hub?'退出特写':'轮毂特写')
   active($('hubView'),s.hub)
   const strip=$('strip')
@@ -150,7 +165,7 @@ function refresh(){
       '<span style="flex:'+(i===0?end:i===hubSteps.length-1?1-start:end-start)+'">'+title+'</span>').join(''):
       '<span>移交</span><span>RFID锁止</span><span>拆门 / 座舱 / 电池合装 / 四轮 / 标定</span><span>扭矩复核</span><span>待序</span>')+'<i></i>'
   }
-  $('scrub').setAttribute('aria-label',s.hub?'拖动轮毂拧紧进度':'拖动演示时间')
+  $('scrub').setAttribute('aria-label',s.hub?'拖动轮毂拧紧进度':s.trace?'拖动追溯工序进度':'拖动演示时间')
   $('scrub').step=s.hub?'.01':'.1'
   const st=STATIONS[s.selected]
   text('stationName',(s.selectedLine?'B · ':'')+st.code+' '+st.name)
@@ -193,7 +208,7 @@ function updateStats(){
   text('work',s.explode?'已暂停 · 查看部件':hold?(line.fault?'CH-40 · #07 轴偏低':'QA-80 · 前视复标')+' · 联锁中':st.name+' · '+status)
   if(!dragging){
     const max=Math.max(1200,(Math.floor(s.t/1200)+1)*1200)
-    const [start,end]=s.hub?s.hubRange:[0,max]
+    const [start,end]=s.hub?s.hubRange:s.trace?[s.trace.from,s.trace.end]:[0,max]
     $('scrub').max=(end-start).toFixed(2)
     $('scrub').value=(s.t-start).toFixed(2)
   }
@@ -201,7 +216,7 @@ function updateStats(){
   $('strip').lastElementChild.style.left=((s.hub?p:phase/TAKT)*100)+'%'
   if(s.campus>=0){
     const stats=siteStats(s,world.campus)
-    html('siteInfo',siteBar(stats))
+    html('siteInfo',s.trace?traceReading(s,line):siteBar(stats))
     const rows=$('sitePanel').querySelector('.siteRows')
     if(s.sitePanel&&rows)rows.innerHTML=siteRows(stats.items)
     for(const c of stats.connected){
@@ -211,6 +226,46 @@ function updateStats(){
   if(s.board)showPanels(s,line,totals,rows,nodes)
 }
 
+function traceReading(s,line){
+  const {index,from,end}=s.trace
+  const seconds=Math.max(0,end-s.t)
+  const step=VISITS[index]
+  const status=step.sector===5?transferStatus(line,step.slot):'单车工序'
+  return '<span>仿真时钟 <b>'+stamp(s.t)+'</b></span><span>'+status+' <b>'+step.name+'</b></span>'+
+    '<span>当前工序 <b>'+(s.t-from).toFixed(1)+' s</b></span><span>剩余 <b>'+seconds.toFixed(1)+' s</b></span>'+
+    '<span>选择上方节点或拖动滑条回放</span>'
+}
+function openVisit(trace,index){
+  const win=trace.windows[index]
+  if(!win)return
+  const s=state,visit=VISITS[index]
+  if(visit.sector)area(visit.sector,1,null)
+  else station(visit.slot,trace.lane)
+  Object.assign(s,{trace:{...trace,index,...win},t:win.at,playing:false,selectedLine:trace.lane,
+    board:false,sitePanel:false,inspect:'',roof:false})
+  syncClock()
+  rig.visit(visit,trace.lane)
+}
+function leaveTrace(){
+  const s=state,origin=s.trace?.origin
+  if(!origin)return
+  s.trace=null
+  if(origin.campus>=0)area(origin.campus,origin.siteAngle,.93)
+  else if(origin.focus||origin.single){
+    s.single=origin.single
+    station(origin.selected,origin.selectedLine,.84)
+  }else setZone(origin.zone,.93)
+  Object.assign(s,origin)
+  syncClock()
+}
+function startTrace(stored=false){
+  const s=state
+  const trace=stored?pickTrace(s,s.selectedLine,s.recordId):pickTrace(s)
+  const first=trace.windows.findIndex(Boolean)
+  if(first<0){notice('开屏前的仿真记录没有回放画面。');return}
+  trace.origin={...s,trace:null,chase:false,follow:false,hub:false,hubEnd:null,tour:false,view:'3d'}
+  openVisit(trace,first)
+}
 function manual(){
   if(state.chase||state.tour||state.follow||state.view!=='3d'){
     state.chase=false
@@ -229,6 +284,7 @@ function leaveLayers(){
 }
 function clearMovement(){
   leaveExplosion()
+  state.trace=null
   state.tour=state.follow=state.hub=false
   state.hubEnd=null
   state.view='3d'
@@ -245,7 +301,7 @@ function area(index,angle=0,duration=1.45,keepTour=false){
   if(s.campus<0)s.previousBoard=s.board
   Object.assign(s,{campus:index,siteAngle:angle,guide:false,single:false,focus:false,
     view:'3d',roof:index===0,board:false,chase:false,follow:false})
-  rig.campus(index,angle,'3d',duration)
+  if(duration!==null)rig.campus(index,angle,'3d',duration)
 }
 function setZone(index,duration){
   exitSite();clearMovement();leaveLayers()
@@ -297,7 +353,12 @@ function toggleExplode(){
 async function act(key){
   const s=state
   if(key!=='clean')notice('')
+  if(s.trace&&!['play','clean','full','trace','endTrace'].includes(key))s.trace=null
   switch(key){
+    case 'trace':s.trace?leaveTrace():startTrace();break
+    case 'endTrace':leaveTrace();break
+    case 'reviewVin':startTrace(true);break
+    case 'exportVin':downloadReport(true);break
     case 'campus':
       if(s.campus<0)area(0)
       else setZone(0)
@@ -319,7 +380,10 @@ async function act(key){
       break
     case 'wheel':case 'replay':{
       if(s.hub&&key==='wheel'){station(5);break}
-      if(s.scenario&&!s.selectedLine)scenario(0)
+      if(s.scenario&&!s.selectedLine){
+        notice('A 线联锁中。请先恢复标准工况，或在 B 线查看拧紧。',true)
+        break
+      }
       s.board=false;s.hub=true;s.view='3d';s.focus=true
       const paused=s.t-productionTime(s.t,s.stops,s.selectedLine)
       let [start,end]=hubRange(s.t-paused,s.selectedLine).map(t=>t+paused)
@@ -341,12 +405,12 @@ async function act(key){
       else if(s.follow)s.follow=false
       else{
         leaveLayers()
-        if(s.scenario)scenario(0)
         beginFollow()
       }
       break
     case 'play':
       if(!s.explode){
+        if(s.trace&&!s.playing&&s.t>=s.trace.end-.001)s.t=s.trace.from
         if(s.hub&&!s.playing){
           const [start,end]=s.hubRange
           if(s.t>=end-.001)s.t=start
@@ -369,7 +433,6 @@ async function act(key){
         break
       }
       setZone(0)
-      if(s.scenario){s.stops=command(s.t,s.stops,0).stops;syncClock()}
       s.playing=s.tour=true
       s.tourIndex=-1;s.tourTime=0
       break
@@ -379,8 +442,8 @@ async function act(key){
       break
     case 'roof':
       if(s.campus>=0){
-        s.tour=s.chase=false;s.roof=!s.roof
-        if(s.campus!==0)area(0,0,1.32),s.roof=true
+        s.tour=s.chase=false;s.roof=!s.roof;s.view='3d'
+        if(s.campus>0)rig.standard('3d',s)
         break
       }
       if(s.single||s.explode||s.hub)setZone(0)
@@ -418,14 +481,32 @@ async function act(key){
   refresh()
 }
 function interactions(){
+  $('leftDetail').addEventListener('input',e=>{
+    if(e.target.id!=='vinFind')return
+    state.historyFilter={...state.historyFilter,query:e.target.value,page:0}
+    updateStats()
+  })
   $('ui').addEventListener('click',e=>{
     const b=e.target.closest('button')
     if(!b)return
     if(b.id==='stations'){showMenu('menu','stations');return}
     if(b.id==='brand'){showMenu('about','brand');return}
     const d=b.dataset
+    if(d.visit!==undefined&&state.trace){openVisit(state.trace,+d.visit);refresh();return}
+    if(d.history){
+      const filter=state.historyFilter
+      state.historyFilter=d.history==='retry'?{...filter,rework:!filter.rework,page:0}:
+        {...filter,page:filter.page+(d.history==='prev'?-1:1)}
+      updateStats();return
+    }
+    if(d.record!==undefined){
+      state.recordId=+d.record;state.recordTool='pack';state.inspect='record'
+      refresh();return
+    }
+    if(d.recordtool!==undefined){state.recordTool=d.recordtool;refresh();return}
     if(d.inspect!==undefined||d.axis!==undefined){
       if(b.id==='axisFault'){state.board=true;state.torque='pack'}
+      if(d.inspect==='production'&&state.inspect!=='record')state.historyFilter=emptyFilter()
       state.inspect=d.inspect??'torque'
       state.axis=d.axis===undefined?null:+d.axis
       refresh();return
@@ -433,6 +514,7 @@ function interactions(){
     if(d.torque!==undefined){state.torque=d.torque;state.axis=null;refresh();return}
     if(d.boardline!==undefined){
       const l=+d.boardline
+      if(state.inspect==='record')state.inspect='production'
       if(state.single||state.focus)station(state.selected,l)
       else state.selectedLine=l
       refresh();return
@@ -448,7 +530,8 @@ function interactions(){
     if(d.st!==undefined)station(+d.st)
     if(d.view){
       state.view=d.view;state.tour=state.follow=state.hub=state.chase=false;state.hubEnd=null
-      rig.standard(d.view,state)
+      if(state.trace&&d.view==='3d')rig.visit(VISITS[state.trace.index],state.trace.lane)
+      else rig.standard(d.view,state)
     }
     if(d.scenario!==undefined)scenario(+d.scenario)
     if(d.part){state.detail=d.part;setDetail(true)}
@@ -464,7 +547,9 @@ function interactions(){
   $('uiSize').oninput=e=>{text('uiZoom',e.target.value+'%');size()}
   $('speed').onchange=e=>{state.speed=+e.target.value;refresh()}
   $('scrub').addEventListener('input',e=>{
-    if(state.hub){
+    if(state.trace){
+      state.t=clamp(state.trace.from+Number(e.target.value),state.trace.from,state.trace.end)
+    }else if(state.hub){
       const [start,end]=state.hubRange
       state.t=clamp(start+Number(e.target.value),start,end)
       state.hubEnd=end
@@ -480,6 +565,7 @@ function interactions(){
   window.addEventListener('pointerup',()=>{if(dragging){dragging=false;refresh()}})
   window.addEventListener('pointercancel',()=>dragging=false)
   document.addEventListener('keydown',e=>{
+    if(e.target.id==='vinFind'&&e.code==='Escape'&&e.target.value)return
     if((e.target.matches('input,select')&&!['Space','Escape'].includes(e.code))||e.ctrlKey||e.metaKey||e.altKey)return
     if(e.code==='Space'){e.preventDefault();act('play')}
     if(e.code==='KeyF')act('full')
@@ -488,6 +574,7 @@ function interactions(){
       closePop()
       if(state.inspect&&state.board){state.inspect='';refresh()}
       else if(state.clean)act('clean')
+      else if(state.trace)act('endTrace')
       else if(state.campus>0)act('bird')
       else if(state.campus===0)act('campus')
       else if(state.explode)act('extra')
@@ -572,10 +659,11 @@ function markers(){
   }
   for(const st of STATIONS){
     const el=$('tag'+st.i)
-    const bad=s.scenario===1&&st.i===3
-    const calib=s.scenario===2&&st.i===7
-    const show=s.campus<0&&!s.explode&&!s.layers&&(s.scenario||s.guide||s.follow)&&(!s.single||st.i===s.selected)
-    if(!show||!s.scenario&&st.i!==s.selected){el.hidden=true;continue}
+    const stopped=s.scenario&&!s.selectedLine
+    const bad=stopped&&s.scenario===1&&st.i===3
+    const calib=stopped&&s.scenario===2&&st.i===7
+    const show=s.campus<0&&!s.explode&&!s.layers&&(stopped||s.guide||s.follow)&&(!s.single||st.i===s.selected)
+    if(!show||!stopped&&st.i!==s.selected){el.hidden=true;continue}
     const c=world.cells[s.selectedLine][st.i]
     locate(c.root,[0,0,s.focus&&s.selected===st.i?3.235:5.63],el,true)
     toggle(el,'alarm',bad);toggle(el,'blue',calib||st.i===6)
@@ -589,6 +677,7 @@ function animate(now){
   last=now
   const s=state
   if(s.playing&&!dragging)s.t+=dt*s.speed
+  if(s.trace&&s.playing&&s.t>=s.trace.end){s.playing=false;s.t=s.trace.end;refresh()}
   const priorMode=s.scenario
   syncClock()
   if(priorMode!==s.scenario)refresh()
@@ -643,7 +732,7 @@ function animate(now){
   }
   exp=clamp(exp+(s.explode?1:-1)*dt*1.34)
   levels=levels.map((n,i)=>clamp(n+(s.split?1:-1)*dt*(1+.112*i)))
-  world.update(s.t,{...s,explode:ease(exp),levels:levels.map(ease),roofOn:s.roof})
+  world.update(s.t,{...s,transfer:s.trace&&VISITS[s.trace.index].sector===5,explode:ease(exp),levels:levels.map(ease),roofOn:s.roof})
   if(s.layers){
     world.walls.visible=s.show[1]
     world.log.visible=world.rails.visible=s.show[2]

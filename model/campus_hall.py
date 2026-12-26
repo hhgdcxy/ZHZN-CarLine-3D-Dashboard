@@ -159,10 +159,20 @@ group('RoofChiller')
 # Outer envelope around the existing 172 m final assembly cutaway.
 for x in (-85.963,85.963):
     s=1 if x>0 else -1
-    box((x,0,8.441),(.317,77.753,11.461),'enamel')
-    for z,m,d in ((7.319,'spandrel',2.212),(9.621,'paint',.589),(13.964,'graphite',.553)):
-        box((x+.223*s,0,z),(.166,77.923,d),m)
-    for k in range(17):box((x+s*.307,(k-8)*4.833,7.021),(.19,.199,14.046),'zinc')
+    spans=[(-38.877,-8.22),(-3.78,5.28),(9.72,38.877)] if s<0 else [(-38.877,38.877)]
+    for a,b in spans:
+        box((x,(a+b)/2,8.441),(.317,b-a,11.461),'enamel')
+        for z,m,d in ((7.319,'spandrel',2.212),(9.621,'paint',.589),(13.964,'graphite',.553)):
+            box((x+.223*s,(a+b)/2,z),(.166,b-a,d),m)
+    if s<0:
+        for y in (-6,7.5):
+            box((x,y,4.219),(.317,4.441,3.04),'enamel')
+            box((x,y,12.057),(.317,4.441,4.227),'enamel')
+            for k in (-1,1):box((x-.14,y+k*2.224,7.893),(.348,.149,4.379),'iron')
+    for k in range(17):
+        y=(k-8)*4.833
+        if s<0 and min(abs(y+6),abs(y-7.5))<2.412:continue
+        box((x+s*.307,y,7.021),(.19,.199,14.046),'zinc')
 box((0,-38.787,7.086),(172.264,.33,14.172),'facade')
 box((0,-39.03,12.999),(172.477,.296,1.18),'enamel')
 box((0,-39.015,13.993),(172.548,.321,.682),'iron')

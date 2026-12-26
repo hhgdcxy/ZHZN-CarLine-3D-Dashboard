@@ -39,7 +39,7 @@ export function siteStats(s,campus){
   let items
   if(index===0||index===4)items=[
     ['总装本班下线',production+' 台'],['本班计划',plan+' 台'],['产线状态',lineStatus],
-    ['待发车位',queued+' / '+spaces],['已接枪',charge+' / '+campus.charging.length],['在途装载准备',loaded+' 台']
+    ['待发车位',queued+' / '+spaces],['已接枪',charge+' / '+campus.charging.length],['已装载待发',loaded+' 台']
   ]
   else if(index===6||index===9)items=[
     ['充电总功率',demand.toFixed(0)+' kW'],['正在充电',active+' / '+campus.charging.length+' 枪'],
@@ -48,13 +48,13 @@ export function siteStats(s,campus){
   ]
   else if(index===7)items=[
     ['装车通道','3 条'],['已装载',loaded+' / 18 台'],['待发车位',queued+' / '+spaces],
-    ['空余车位',spaces-queued+' 个'],['接枪待补能',charge+' 台'],['本班总装下线',production+' 台']
+    ['空余车位',spaces-queued+' 个'],['已接枪',charge+' 台'],['本班总装下线',production+' 台']
   ]
   else if(index===8)items=[
     ['试验车','T-01 · 内圈'],['所处区段',track.sector],['瞬时车速',(track.speed*3.6).toFixed(1)+' km/h'],
     ['单圈里程',track.length.toFixed(1)+' m'],['已完成',track.lap+' 圈'],['本圈用时',track.within.toFixed(1)+' s']
   ]
-  else items=campus.process?.readings(index,s.t,a,b)??[['总装状态',lineStatus],['总装本班下线',production+' 台'],['累计在制',a.wip+b.wip+' 台']]
+  else items=campus.process?.readings(index,s.t,a,b)??[['总装状态',lineStatus],['总装本班下线',production+' 台'],['总装在制',a.wip+b.wip+' 台']]
   return {time,items,connected,solar,pvPeak,demand,active,track}
 }
 

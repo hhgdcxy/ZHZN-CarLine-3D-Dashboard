@@ -1,4 +1,5 @@
 import {mix,span,clamp,paints,TAKT,pad,vin} from './simulation.js'
+import {SLOT,colourAt,colourOf,handover,TRANSFER} from './flow.js'
 import {mod} from './routes.js'
 const PI=Math.PI
 const metal='#bac9d0'
@@ -46,7 +47,6 @@ export function paintPass(p){
   const label=p<.046?'定位':p<.218?'吹扫除尘':p<.281?'喷头准备':p<.781?'色漆喷涂':p<.914?'流平静置':'等待移送'
   return {x,edge,spraying,label,coverage:clamp((edge+2.334)/4.668)}
 }
-const orderColour=id=>paints[mod(id+3,paints.length)]
 function body(kit,parent,colour=metal,outer=false){
   const {empty,item}=kit
   const root=empty(parent)
@@ -65,7 +65,7 @@ function body(kit,parent,colour=metal,outer=false){
 export function createProcesses(rooms,kit){
   const {item,empty,sign,part,shade,robot}=kit
   const updates={1:[],2:[],3:[],5:[]}
-  const pressLines=[],weldCells=[],booths=[],racks=[],stackers=[]
+  const pressLines=[],weldCells=[],booths=[],racks=[],stackers=[],products=[]
   function pressLine(lane){
     const room=rooms[1]
     const row=empty(room,0,lane?8:-8)
@@ -162,10 +162,12 @@ export function createProcesses(rooms,kit){
         }
       })
     }
-    for(const x of [40,20,0,-20,-40]){
-      const product=body(kit,row)
+    for(const [i,x] of [40,20,0,-20,-40].entries()){
+      const product=body(kit,row),slot=SLOT.weld+i
+      products.push({lane,slot,product})
       updates[2].push((_,lines)=>{
         const {travel}=lines[lane]
+        product.root.userData.vin=vin(lines[lane],slot,lane)
         product.root.position.set(x-20*travel,0,.56)
         product.root.visible=Math.abs(product.root.position.x)<44.6
       })
@@ -202,9 +204,11 @@ export function createProcesses(rooms,kit){
       }
     }
     for(const [i,x] of [40,20,0,-20,-40].entries()){
-      const product=body(kit,row,undercoat,true)
+      const product=body(kit,row,undercoat,true),slot=SLOT.paint+i
+      products.push({lane,slot,product})
       updates[3].push((_,lines)=>{
-        const s=lines[lane],colour=orderColour(vin(s,i-17,lane))
+        const s=lines[lane],colour=colourAt(s,slot)
+        product.root.userData.vin=vin(s,slot,lane)
         product.root.position.set(x-20*s.travel,0,.56)
         product.root.visible=Math.abs(product.root.position.x)<44.6
         const edge=i>2?3:i<2?-3:paintPass(s.p).edge
@@ -227,28 +231,35 @@ export function createProcesses(rooms,kit){
         const loaded=mod(n*31+16,11)>1
         racks.push({lane,n,loaded})
         if(!loaded)continue
-        const stock=body(kit,rack,orderColour(n+18),true)
+        const stock=body(kit,rack,colourOf(n+18),true)
         stock.root.position.z=.404+j*2.189
       }
     }
     const mast=item(deck,'BodyStacker',0,-side*3.282,.026)
     const tray=item(mast,'BodyLift',0,0,1.127)
-    const carrier=body(kit,tray,paints[lane?0:6],true)
+    const carrier=body(kit,tray,colourOf(141+lane*8),true)
     stackers.push({mast,tray,lane,carrier})
     updates[5].push((_,lines)=>{
       const s=lines[lane],u=s.phase/TAKT
       mast.position.x=-29.25+52*(span(u,.04,.351)-span(u,.584,.914))
       tray.position.z=.541+4.243*(span(u,.068,.324)-span(u,.613,.866))
-      carrier.coat(orderColour(vin(s,-8,lane)))
     })
-    for(let i=-4;i<=4;i++)item(row,'Conveyor',i*10,0,0)
+    for(let i=-4;i<4;i++)item(row,'Conveyor',i*10,0,0)
+    item(row,'Conveyor',36.02,0,0).scale.x=.21
+    const lift=item(row,'SkidLiftFrame',40,0,0)
+    const deckRollers=item(lift,'SkidLiftDeck')
+    sign(lift,'room',(lane?'B':'A')+'   /   车身出库',0,-1.836,8.733,3.867,.421)
     for(let j=0;j<9;j++){
-      const product=body(kit,row,undercoat,true)
+      const product=body(kit,row,undercoat,true),slot=SLOT.buffer+j
+      products.push({lane,slot,product,deck:slot===SLOT.outbound?deckRollers:null})
       updates[5].push((_,lines)=>{
-        const s=lines[lane],x=-40+j*10+s.travel*10
-        product.root.position.set(x,0,.56)
-        product.root.visible=x<44.81
-        product.coat(orderColour(vin(s,j-15,lane)))
+        const s=lines[lane]
+        const liftPose=slot===SLOT.outbound?handover(s):null
+        if(liftPose)deckRollers.position.z=liftPose.sendZ
+        const x=liftPose?liftPose.sendX-TRANSFER.send+40:-40+j*10+s.travel*10
+        product.root.position.set(x,0,liftPose?liftPose.bodyOutZ:TRANSFER.low)
+        product.root.userData.vin=vin(s,slot,lane)
+        product.coat(colourAt(s,slot))
       })
     }
     for(const x of [-34,-19,5,21,35])part(row,'Operator',x,3.186*side,.04,side<0?0:PI)
@@ -284,16 +295,16 @@ export function createProcesses(rooms,kit){
         if(work.fire)firing++
       }
       return [['一线本轮焊点',points+' / '+12*E_POINTS],['动作状态',a.hold?'联锁等待':a.travel>0?'滑橇移送':a.p>.88?'夹具释放':a.p<.13?'车身定位':'门槛点焊'],
-        ['当前通电',firing+' 把焊钳'],['机器人数量',weldCells.length*4+' 台'],['焊接单元',weldCells.length+' 组'],['转序周期',TAKT+' s']]
+        ['当前通电',firing+' 把焊钳'],['一线中段车号','EV-'+pad(vin(a,SLOT.weld+2),6)],['机器人数量',weldCells.length*4+' 台'],['焊接单元',weldCells.length+' 组']]
     }
     if(id===3){
       const {label,coverage}=paintPass(a.p)
       return [['一线状态',a.hold?'联锁等待':a.travel>0?'出房转序':label],['本车喷涂进度',(100*coverage).toFixed(1)+'%'],
-        ['色漆工位车号','EV-'+pad(vin(a,-15,0),6)],['表面处理','2 个工位'],['作业喷头','10 个 / 喷房'],['终检光廊','2 条']]
+        ['色漆工位车号','EV-'+pad(vin(a,SLOT.paint+2,0),6)],['表面处理','2 个工位'],['作业喷头','10 个 / 喷房'],['终检光廊','2 条']]
     }
     const count=racks.filter(r=>r.loaded).length
     return [['库存占用',count+' / '+racks.length+' 台'],['可用库位',racks.length-count+' 个'],['堆垛机',stackers.length+' 台'],
-      ['A 线出口','EV-'+pad(vin(a,-7,0),6)],['B 线出口','EV-'+pad(vin(b,-7,1),6)],['出库状态',a.hold?'A 线暂停':'双线供料']]
+      ['A 线出口','EV-'+pad(vin(a,SLOT.outbound,0),6)],['B 线出口','EV-'+pad(vin(b,SLOT.outbound,1),6)],['A 线升降台',a.hold?'联锁等待':handover(a).outlet]]
   }
-  return {update,readings,pressLines,weldCells,booths,racks,stackers}
+  return {update,readings,pressLines,weldCells,booths,racks,stackers,products}
 }

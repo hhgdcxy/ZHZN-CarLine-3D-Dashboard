@@ -5,6 +5,7 @@ import {resolve} from 'node:path'
 import {spawnSync} from 'node:child_process'
 import './snapshot.mjs'
 import './hub-motion.mjs'
+import './sequence.mjs'
 
 const sets=[
   ['profiles','vehicle'],['machines'],['structure'],['facilities'],['extras'],
@@ -37,6 +38,7 @@ for(const files of sets){
 code+='\nplacements, signs, stationNames=json.loads(r\'\'\''+readFileSync('model/pose.json','utf8')+'\'\'\')\n'+read('assemble')
 code+='\nparkItems,parkSigns=json.loads(r\'\'\''+readFileSync('model/campus.json','utf8')+'\'\'\')\n'+read('park')
 code+='\nmotion=json.loads(r\'\'\''+readFileSync('model/hub-motion.json','utf8')+'\'\'\')\n'+read('motion')
+code+='\nsequence=json.loads(r\'\'\''+readFileSync('model/sequence.json','utf8')+'\'\'\')\n'+read('sequence')
 code+='\n'+read('catalog')
 code+=`
 bpy.context.window.scene=master

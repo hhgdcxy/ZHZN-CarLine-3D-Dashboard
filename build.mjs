@@ -13,7 +13,13 @@ for(const file of readdirSync('assets').filter(n=>n.endsWith('.glb'))){
   assets[file.slice(0,-4)]=gzipSync(binary,{level:9}).toString('base64')
 }
 const js='globalThis.EV04_FILES='+JSON.stringify(assets)+';\n'+bundle.outputFiles[0].text
-const page=read('src/screen.html')
+const template=read('src/screen.html')
+const ids=new Set()
+for(const [,id] of template.matchAll(/\sid=["']([^"']+)["']/g)){
+  if(ids.has(id))throw Error('Duplicate element id in src/screen.html: '+id)
+  ids.add(id)
+}
+const page=template
   .replace('<!doctype html>',()=>`<!doctype html>\n<!-- Three.js\n${read('node_modules/three/LICENSE').trim()}\n-->`)
   .replace('/*STYLES*/',()=>read('src/screen.css')+'\n'+read('src/telemetry.css')+'\n'+read('src/campus.css'))
   .replace('/*APP*/',()=>js.replace(/<\/script/ig,'<\\/script'))
