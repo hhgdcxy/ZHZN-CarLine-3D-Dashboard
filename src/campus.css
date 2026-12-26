@@ -1,4 +1,4 @@
-/* The outdoor view uses the bottom bar and a single optional inspector. */
+/* Outdoor navigation and the single-sector inspector. The aerial board is in aerial.css. */
 #siteToggle{display:flex;align-items:center;gap:8px;background:#ffcf25;font-weight:650}
 #siteToggle:before{content:'';display:inline-block;width:15px;height:15px;background:conic-gradient(#252f38 25%,transparent 25% 28%,#252f38 28% 50%,transparent 50% 53%,#252f38 53% 75%,transparent 75% 78%,#252f38 78%);mask:linear-gradient(90deg,#000 44%,transparent 44% 56%,#000 56%) intersect,linear-gradient(#000 44%,transparent 44% 56%,#000 56%)}
 #siteToggle:hover{background:#ffdc5a}
@@ -28,8 +28,9 @@
 #tags .siteTag{display:flex;align-items:center;gap:8px;border:1px solid #ffffff56;border-bottom:2px solid #ffcd18;border-radius:5px;background:#14232deb;color:#fff;padding:6px 11px;font-size:15px;box-shadow:0 4px 12px #0c151d30;white-space:nowrap;letter-spacing:.2px;margin-top:-13px}
 #tags .siteTag:hover{background:#243f4e;border-color:#ffcf18}
 #tags .siteTag small{font:bold 13px Consolas;color:#ffcd18}
-#tags .siteTag:before{content:'';position:absolute;height:19px;top:100%;left:50%;background:#ffffffe0;display:block;width:1.5px}
-#tags .siteTag:after{content:'';position:absolute;height:6px;width:6px;border-radius:50%;background:#ffcd18;left:calc(50% - 3.5px);top:calc(100% + 16px);border:1px solid white}
+#tags .siteTag{width:108px;height:34px;justify-content:center}
+#tags .siteTag:before{content:'';position:absolute;height:calc(19px + var(--lift));top:100%;left:calc(50% + var(--shift));background:#ffffffe0;display:block;width:1.5px;pointer-events:none}
+#tags .siteTag:after{content:'';position:absolute;height:6px;width:6px;border-radius:50%;background:#ffcd18;left:calc(50% + var(--shift) - 3.5px);top:calc(100% + var(--lift) + 16px);border:1px solid white;pointer-events:none}
 .in-campus #tools .switch{font-size:15px}
 .in-campus #alerts{top:152px}
 .in-campus #brand b{letter-spacing:1px}
@@ -37,9 +38,9 @@
 #siteChase.on{font-weight:600}
 
 /* The title is anchored to the screen centre, independent of the widths on either side. */
-#title{top:0;height:61px}
-#title h1{margin-top:1px;line-height:38px}
-#kpis{top:68px}
+.displayTitle{top:0;height:61px}
+.displayTitle h1{margin-top:1px;line-height:38px}
+.summaryKpis{top:68px}
 #tools .toolStart,#tools .toolEnd{display:contents}
 .has-board #tools{left:0;right:0;top:0;display:block;height:54px;padding:0;border:0;background:none;box-shadow:none;backdrop-filter:none;pointer-events:none}
 .has-board #tools .toolStart,.has-board #tools .toolEnd{position:absolute;display:flex;align-items:center;height:54px;gap:3px;padding:6px;top:0;pointer-events:auto}

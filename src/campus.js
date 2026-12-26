@@ -1,7 +1,7 @@
 import {SLOT,colourOf,handover} from './flow.js'
 import {createProcesses} from './process.js'
 import {Vector3} from 'three'
-import {SECTORS,HALLS,slotInUse,chargeConnected,chargingRows,carparkRows,outboundY,trackStart} from './campusPlan.js'
+import {SECTORS,HALLS,sectorAnchor,slotInUse,chargeConnected,chargingRows,carparkRows,outboundY,trackStart} from './campusPlan.js'
 import {lapPoint,rectangleRoute,mod} from './routes.js'
 import {paints,span,vin,TAKT} from './simulation.js'
 import {WHEEL} from './fastening.js'
@@ -28,8 +28,7 @@ export function createCampus(parent,kit){
   item(root,'CampusGround')
   shade(root,0,0,-2.887,664,462)
   for(let i=1;i<SECTORS.length;i++){
-    const [x,y,,,h]=SECTORS[i].bounds
-    anchors[i]=empty(root,x+(i===7?3:0),y+(i===7?-17:i===6?10:0),h+2)
+    anchors[i]=empty(root,...sectorAnchor(i))
   }
   const escape=region('09 · 南侧试车环道')
   item(escape,'ProvingLoop')
@@ -146,7 +145,8 @@ export function createCampus(parent,kit){
   const carriers=region('16 · 装车与配送')
   item(carriers,'OutboundLot')
   sign(carriers,'room','车辆发运   /   DISPATCH',185.311,-39.072,2.854,5.624,.527)
-  const occupancy={queued:0,spaces:0,loaded:0,charge:0}
+  const occupancy={queued:0,spaces:0,loaded:0,capacity:0,charge:0}
+  const decks=[]
   for(const [row,y] of carparkRows.entries()){
     for(let i=0;i<20;i++){
       const x=106.11+i*3.2
@@ -179,11 +179,16 @@ export function createCampus(parent,kit){
   }
   for(const [i,y] of outboundY.entries()){
     const tractor=item(carriers,'Hauler',180,y,0,PI/2,['#146b98','#ea772d','#17898f'][i])
+    const deck={tractor,capacity:0,loaded:0}
+    decks.push(deck)
     shade(tractor,1.418,0,.044,23.654,4.25)
     for(const z of [1.085,3.199])for(const x of [-5.25,0,5.25]){
+      occupancy.capacity++
+      deck.capacity++
       if(i===2&&z>2&&x<=0)continue
       parked(tractor,x,0,z,0,108+occupancy.loaded,false)
       occupancy.loaded++
+      deck.loaded++
     }
     part(carriers,'Operator',177.211,y+2.68,0,-.96)
     part(carriers,'Operator',182.46,y-7.5,0,.78)
@@ -314,5 +319,5 @@ export function createCampus(parent,kit){
     for(const op of operations)op(t,lines,opt)
     process.update(t,lines)
   }
-  return {root,process,groups,anchors,zones,covers,insides,panels,occupancy,testCars,charging,staticCars,pool,gates,trucks,routes,observationPanels,refine,update}
+  return {root,process,groups,anchors,zones,covers,insides,panels,occupancy,carriers:decks,testCars,charging,staticCars,pool,gates,trucks,routes,observationPanels,refine,update}
 }

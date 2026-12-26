@@ -58,18 +58,18 @@ select:hover{border-color:#abb6c1}
 #choices button span{margin-left:auto;font-size:13px;color:#697379}
 #board{position:absolute;inset:0;z-index:4;color:#f8f9f7}
 #ui:not(.has-board) #board{display:none}
-#title{position:absolute;top:86px;left:50%;transform:translateX(-50%);width:673px;text-align:center;height:74px;clip-path:polygon(0 0,100% 0,95% 100%,5% 100%);background:linear-gradient(180deg,#11171ed9,#171e26a6);border-bottom:1.5px solid #ffd347;backdrop-filter:blur(11px)}
+.displayTitle{position:absolute;top:86px;left:50%;transform:translateX(-50%);width:673px;text-align:center;height:74px;clip-path:polygon(0 0,100% 0,95% 100%,5% 100%);background:linear-gradient(180deg,#11171ed9,#171e26a6);border-bottom:1.5px solid #ffd347;backdrop-filter:blur(11px)}
 h1{font-size:28px;line-height:42px;margin-top:5px;letter-spacing:3.6px;text-shadow:0 1px 4px #0003}
-#title small{font:bold 12px/19px Arial;display:block;letter-spacing:5.1px;color:var(--sun)}
+.displayTitle small{font:bold 12px/19px Arial;display:block;letter-spacing:5.1px;color:var(--sun)}
 .clock{position:absolute;right:26px;top:106px;display:flex;align-items:center;gap:14px;font-size:15px;text-shadow:0 1px 8px #161919}
 .clock span{background:#171c227a;padding:4px 10px}
 .clock strong{font:bold 26px Consolas,monospace;color:white;letter-spacing:.8px}
-#kpis{position:absolute;left:50%;transform:translateX(-50%);top:168px;display:flex;gap:10px;color:#e9eef1}
-#kpis>div{background:linear-gradient(115deg,#14181dd9,#21272fa6);width:134px;height:78px;text-align:center;padding-top:9px;clip-path:polygon(10px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 10px);font-size:13px;border-bottom:2px solid #ffd4378c;backdrop-filter:blur(8px)}
-#kpis span{display:block;font-size:15px;line-height:20px;color:#e1e4e4;letter-spacing:.6px}
-#kpis b,.megohm strong,.gauge strong{font-family:"Bahnschrift","Arial Narrow",Arial,sans-serif;font-weight:700;font-variant-numeric:tabular-nums}
-#kpis b{font-size:36px;line-height:43px;color:white}
-#kpis>div:first-child b,.megohm strong{color:var(--sun);text-shadow:0 0 15px #ffbf0650}
+.summaryKpis{position:absolute;left:50%;transform:translateX(-50%);top:168px;display:flex;gap:10px;color:#e9eef1}
+.summaryKpis>div{background:linear-gradient(115deg,#14181dd9,#21272fa6);width:134px;height:78px;text-align:center;padding-top:9px;clip-path:polygon(10px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 10px);font-size:13px;border-bottom:2px solid #ffd4378c;backdrop-filter:blur(8px)}
+.summaryKpis span{display:block;font-size:15px;line-height:20px;color:#e1e4e4;letter-spacing:.6px}
+.summaryKpis b,.megohm strong,.gauge strong{font-family:"Bahnschrift","Arial Narrow",Arial,sans-serif;font-weight:700;font-variant-numeric:tabular-nums}
+.summaryKpis b{font-size:36px;line-height:43px;color:white}
+.summaryKpis>div:first-child b,.megohm strong{color:var(--sun);text-shadow:0 0 15px #ffbf0650}
 .column{position:absolute;top:167px;display:flex;flex-direction:column;gap:16px;width:347px}
 .leftcol{left:22px;bottom:165px}
 .rightcol{right:22px;bottom:21px}
@@ -166,12 +166,12 @@ h1{font-size:28px;line-height:42px;margin-top:5px;letter-spacing:3.6px;text-shad
 .uiSize{display:flex;gap:10px;align-items:center;margin:15px 0;color:#454e56}
 .uiSize input{width:142px;accent-color:#e9b500}
 .uiSize output{font:700 16px Consolas}
-#title{top:84px;width:623px;height:66px}
-#title h1{font-size:26px;margin-top:3px;line-height:39px;letter-spacing:3px}
-#title small{font-size:11px;letter-spacing:4.7px}
-#kpis{top:158px;gap:8px}
-#kpis>div{width:122px;height:65px;padding-top:5px}
-#kpis b{font-size:31px;line-height:35px}
+.displayTitle{top:84px;width:623px;height:66px}
+.displayTitle h1{font-size:26px;margin-top:3px;line-height:39px;letter-spacing:3px}
+.displayTitle small{font-size:11px;letter-spacing:4.7px}
+.summaryKpis{top:158px;gap:8px}
+.summaryKpis>div{width:122px;height:65px;padding-top:5px}
+.summaryKpis b{font-size:31px;line-height:35px}
 .column{width:328px;top:155px;gap:13px;bottom:auto}
 #process{bottom:140px;width:845px;left:50%;right:auto;transform:translateX(-50%);height:88px}
 #process button{padding-top:12px;gap:4px}

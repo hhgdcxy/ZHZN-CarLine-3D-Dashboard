@@ -14,9 +14,9 @@
 <div id="ui" class="has-board">
   <svg id="leader" hidden><path></path></svg><div id="tags"><button id="axisFault" data-inspect="torque" hidden>#07　111.2 N·m</button></div>
   <section id="board" aria-label="实时数据看板">
-    <div id="title"><h1>纯电总装车间 · 三电合装与智驾看板</h1><small>800V EV FINAL ASSEMBLY OPERATIONS</small></div>
+    <div id="title" class="displayTitle"><h1>纯电总装车间 · 三电合装与智驾看板</h1><small>800V EV FINAL ASSEMBLY OPERATIONS</small></div>
     <div class="clock"><span id="clockLabel">A 线 · 仿真</span><strong id="wallClock">10:41:48</strong></div>
-    <div id="kpis">
+    <div id="kpis" class="summaryKpis">
       <div><span>本班下线</span><b id="output">125</b> 台</div>
       <div><span>在制电车</span><b id="wip">8</b> 台</div>
       <div title="最近 10 台下线的平均间隔，含停线"><span>近 10 台节拍</span><b id="cycleTime">75</b> 秒</div>
@@ -64,6 +64,75 @@
       <section class="panel metricDetails" id="rightDetail" hidden></section>
     </aside>
     <nav id="process" aria-label="工位流转"></nav>
+  </section>
+  <section id="campusBoard" aria-labelledby="aerialHeading" hidden>
+    <div class="displayTitle"><h1 id="aerialHeading">新能源整车工厂 · 全厂运行看板</h1><small>EV MANUFACTURING CAMPUS OPERATIONS</small></div>
+    <div class="summaryKpis">
+      <div title="本班 A、B 两线已下线的车辆总数"><span>本班下线</span><b id="plantOutput">—</b> 台</div>
+      <div title="按两条线当前的已下线车数除以本时段应产车数"><span>时段达成</span><b id="plantAttainment">—</b> %</div>
+      <div title="双线最近 60 分钟的下线总数，计入停线影响"><span>近 1 小时下线</span><b id="plantHourly">—</b> 台</div>
+      <div title="两线本班一次通过的车辆数占已下线车辆总数的比例"><span>一次通过率</span><b id="plantYield">—</b> %</div>
+    </div>
+    <aside class="column leftcol" aria-label="全厂生产与质量">
+      <div class="plantMeta"><button id="plantState" data-act="plantState"></button><time id="plantShift"></time></div>
+      <section class="panel shiftLines">
+        <header><h2>双线生产</h2><span id="plantPlan"></span></header>
+        <div id="lineMeters"></div>
+        <footer><span id="plantExpected"></span><b id="plantDelta"></b></footer>
+      </section>
+      <section class="panel shopStatus">
+        <header><h2>车间运行</h2><div class="miniTabs" aria-label="查看不同线别的车间状态">
+          <button data-shoplane="0">A 线</button><button data-shoplane="1">B 线</button>
+        </div></header>
+        <div id="shopReadings"></div>
+      </section>
+      <section class="panel departures">
+        <header><h2>最近下线</h2><span id="plantRetries"></span></header>
+        <div id="plantRecords"></div>
+      </section>
+    </aside>
+    <aside class="column rightcol" aria-label="能源与物流">
+      <div class="plantMeta"><span>厂区仿真时钟</span><time id="plantClock"></time></div>
+      <section class="panel siteEnergy">
+        <header><h2>光伏与充电</h2><div class="miniTabs" aria-label="功率趋势时间范围">
+          <button data-hours="1">1 小时</button><button data-hours="6">6 小时</button>
+        </div></header>
+        <div class="powerLegend">
+          <button data-sector="9" title="查看能源中心"><span>光伏出力</span><br><b id="plantSolar"></b> kW</button>
+          <button data-sector="6" title="查看补能车场"><span>充电负荷</span><br><b id="plantDemand"></b> kW</button>
+        </div>
+        <div id="powerChart" role="slider" tabindex="0" aria-label="回看光伏与充电功率" aria-valuemin="0" aria-valuemax="60" aria-valuenow="60">
+          <svg viewBox="0 0 292 90" role="img" aria-label="光伏出力和充电负荷的仿真历史曲线，单位千瓦">
+            <defs>
+              <linearGradient id="sunFill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffce33" stop-opacity=".31"/><stop offset="1" stop-color="#ffce33" stop-opacity="0"/></linearGradient>
+              <linearGradient id="loadFill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#4ee4d6" stop-opacity=".24"/><stop offset="1" stop-color="#4ee4d6" stop-opacity="0"/></linearGradient>
+            </defs>
+            <path d="M32,8 H288 M32,43 H288 M32,78 H288" stroke="#ffffff38" stroke-dasharray="3 4"/>
+            <text x="0" y="12" id="powerMax"></text><text x="0" y="47" id="powerHalf"></text><text x="19" y="82">0</text>
+            <path id="demandFill" fill="url(#loadFill)"/><path id="solarFill" fill="url(#sunFill)"/>
+            <path id="demandLine" fill="none" stroke="#64e7dc" stroke-width="2"/>
+            <path id="solarLine" fill="none" stroke="#ffcf30" stroke-width="2"/>
+            <line id="powerCursor" y1="7" y2="78" stroke="#e5f6ff88" stroke-dasharray="3 3"/>
+            <circle id="demandPoint" r="3" fill="#64e7dc"/><circle id="solarPoint" r="3" fill="#ffcf30"/>
+          </svg>
+          <footer><time id="powerStart"></time><time id="powerMiddle"></time><time id="powerEnd"></time></footer>
+          <output id="powerReading" hidden></output>
+        </div>
+      </section>
+      <section class="panel plugPanel">
+        <header><h2>补能车场</h2><button class="more" data-sector="6" id="plantConnected"></button></header>
+        <div class="eff">
+          <div class="gauge"><div id="chargeArc"></div><strong id="plantSOC"></strong><em>平均电量</em></div>
+          <div><p>充电中<strong id="plugActive"></strong></p><p>已达目标<strong id="plugDone"></strong></p><p>空闲枪位<strong id="plugFree"></strong></p></div>
+        </div>
+        <div id="plugMap" role="group" aria-label="两排直流充电车位，方向键选择枪位"></div>
+        <div id="plugInfo"></div>
+      </section>
+      <section class="panel siteLogistics">
+        <header><h2>库存与发运</h2><button class="more" data-sector="7">装车发运 ›</button></header>
+        <div id="stockMeters"></div>
+      </section>
+    </aside>
   </section>
   <section id="top">
     <button class="white brand" id="brand" title="车间信息和操作说明" aria-expanded="false">

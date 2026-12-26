@@ -4,6 +4,7 @@ import {ease,STATIONS,clamp} from './simulation.js'
 import {LINES} from './layout.js'
 import {TRANSFER,SLOT} from './flow.js'
 import {SECTORS,sitePoint} from './campusPlan.js'
+import {aerialFrame} from './aerialLayout.js'
 // Display coordinates are Y-up. Blender and the factory arrangement use Z-up.
 const shots=[
   [[1,2,-1],[34,23,45]], [[2,2,0],[7,34,51]], [[-14,1.62,-23],[-6.9,13.86,-7.3]],
@@ -17,7 +18,7 @@ export function createRig(canvas,onManual){
   const orbit=new OrbitControls(camera,canvas)
   orbit.enableDamping=true
   orbit.dampingFactor=.123
-  orbit.minDistance=.48;orbit.maxDistance=925
+  orbit.minDistance=.48;orbit.maxDistance=1400
   orbit.maxPolarAngle=Math.PI*.495
   orbit.zoomSpeed=1.09;orbit.rotateSpeed=.605;orbit.panSpeed=.694
   let flight=null
@@ -54,7 +55,8 @@ export function createRig(canvas,onManual){
     const x=STATIONS[i].x,z=-LINES[line]
     to([x,3.239,z],[x-5.416,6.389,z+14.529],.711)
   }
-  function campus(i,angle=0,mode='3d',duration=1.37){
+  function campus(i,angle=0,mode='3d',duration=1.37,frame=null){
+    if(i===0&&frame)return to(...aerialFrame(frame,angle,mode,camera.fov),duration)
     const [target,from]=SECTORS[i].shots[angle].map(sitePoint)
     if(mode==='3d'){
       if(i===0||i===8&&angle===0){

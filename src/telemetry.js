@@ -8,7 +8,11 @@ export const LIMITS={
   wheel:{target:140,tolerance:5,count:20,phase:48.4,station:5,code:'FN-60',name:'轮毂锁付'},
   insulation:{min:500,phase:50,station:6}
 }
-export const stamp=t=>clock(t+SHIFT.history,SHIFT.startHour)
+export const stamp=t=>{
+  const seconds=t+SHIFT.history
+  // A history chart can begin before the current shift, including before midnight.
+  return clock(seconds<0?(seconds%86400+86400)%86400:seconds,SHIFT.startHour)
+}
 export const percent=value=>(100*value).toFixed(1)+'%'
 export const labelVin=n=>'EV-'+pad(n,6)
 export const lossTime=s=>s<60?Math.floor(s)+' 秒':Math.floor(s/60)+' 分 '+pad(Math.floor(s%60))+' 秒'
@@ -61,7 +65,7 @@ export function lineTotals(s){
   const {line,wall,stops,cycle}=s
   const elapsedAt=wall+SHIFT.history
   const elapsedShift=elapsedAt%SHIFT.duration
-  const shiftStart=wall-elapsedShift
+  const shiftStart=Math.floor(elapsedAt/SHIFT.duration)*SHIFT.duration-SHIFT.history
   const historic=shiftStart<0
   const previous=SHIFT.previous[line]
   const baseline=SHIFT.history-previous*TAKT-SHIFT.bias[line]

@@ -3,6 +3,8 @@ import {pickTrace,traceStrip} from './trace.js'
 import {SECTORS,PARK_TOUR,sectorCode,trackStart} from './campusPlan.js'
 import {lapPoint} from './routes.js'
 import {siteStats,siteBar,siteRows,panelTitle} from './sitePanel.js'
+import {createAerialBoard,aerialBar} from './aerial.js'
+import {labelPosition} from './aerialLayout.js'
 import {fastening,hubRange,hubSteps} from './fastening.js'
 import {Vector3} from 'three'
 import {readAssets,createRenderer} from './render.js'
@@ -20,12 +22,13 @@ const active=(el,yes)=>{toggle(el,'on',yes);el.setAttribute('aria-pressed',Strin
 const display=(id,yes)=>$(id).hidden=!yes
 const emptyFilter=()=>({query:'',rework:false,page:0})
 const defaults=()=>({historyFilter:emptyFilter(),t:108,speed:4,playing:true,scenario:0,selected:0,selectedLine:0,
-  campus:-1,siteAngle:0,sitePanel:false,previousBoard:true,chase:false,trace:null,recordId:null,recordTool:'pack',
+  campus:-1,siteAngle:0,sitePanel:true,aerialBoard:true,manualBird:false,shopLane:0,powerHours:6,selectedPlug:null,
+  previousBoard:true,chase:false,trace:null,recordId:null,recordTool:'pack',
   board:true,zone:0,view:'3d',single:false,focus:false,roof:false,layers:false,tour:false,guide:false,
   split:false,show:[true,true,true,true],clean:false,explode:false,detail:'Pack',follow:false,
   hub:false,hubEnd:null,stops:[],torque:'pack',inspect:'',axis:null,tourTime:0,tourIndex:-1,chosen:false,hold:null})
 const state=defaults()
-let world,rig,engine,scale=1,W,H,dirty=true,lastPaint=-1
+let world,rig,engine,showAerial,scale=1,W,H,dirty=true,lastPaint=-1
 let exp=0,levels=[0,0,0,0],lastUI=0,priorPlay=true,selectedPart='',last=0,dragging=false
 const buttons=arr=>arr.join('')
 const rows=[],nodes=[]
@@ -91,6 +94,7 @@ function size(){
   toggle($('ui'),'compactNav',W<1950)
   Object.assign($('ui').style,{width:W+'px',height:H+'px',transform:'scale('+scale+')'})
   rig?.resize();engine?.size()
+  if(rig&&state.campus===0&&!state.manualBird)frameBird(0)
 }
 function closePop(){
   display('menu',false);display('about',false)
@@ -116,7 +120,14 @@ function refresh(){
   syncClock()
   const s=state
   const outdoors=s.campus>=0
+  const aerial=s.campus===0&&s.aerialBoard
+  const siteData=s.campus===0?s.aerialBoard:s.sitePanel
   toggle($('ui'),'in-campus',outdoors)
+  toggle($('ui'),'aerial-board',aerial)
+  display('campusBoard',aerial)
+  display('board',s.board)
+  document.title=outdoors?(s.campus===0?$('aerialHeading').textContent:SECTORS[s.campus].name+' · 新能源整车工厂'):$('title').querySelector('h1').textContent
+  $('plant').setAttribute('aria-label',outdoors?'可旋转缩放的新能源整车工厂 · '+SECTORS[s.campus].name:'可旋转缩放的双线纯电总装车间')
   const dataButton=document.querySelector('[data-act="board"]')
   text('siteToggle',outdoors?'返回总装':'厂区总览')
   text('siteAngle',s.siteAngle?'区域全景':s.campus===0?'切换方向':s.campus===8?'计时门':'近景')
@@ -129,15 +140,15 @@ function refresh(){
   cover.textContent=outdoors?'厂房外观':'屋架'
   cover.hidden=outdoors&&s.campus>5
   text('aboutTitle',brandText.trim())
-  html('aboutText',outdoors?'九个分区 · 八段跨厂输送连廊<br>点建筑或标签进入车间，打开厂区数据查看当前分区的仿真读数。':'172 米双线厂房 · 24 台机械臂<br>每条线 8 个工位，节拍 75 秒。看板使用模拟数据，按所选产线显示。')
+  html('aboutText',outdoors?'九个分区 · 八段跨厂输送连廊<br>鸟瞰看板使用全厂仿真数据。点击车间查看分区，点击下线车号查看质检明细。':'172 米双线厂房 · 24 台机械臂<br>每条线 8 个工位，节拍 75 秒。看板使用模拟数据，按所选产线显示。')
   text('aboutPick',outdoors?'单击建筑':'双击工位')
   text('aboutAction',outdoors?'查看分区':'进入单机')
   traceStrip($('vinTrace'),s.trace)
   active($('siteTrace'),!!s.trace)
   text('siteTrace',s.trace?'退出追溯':'单车追溯')
-  display('sitePanel',outdoors&&s.sitePanel)
+  display('sitePanel',s.campus>0&&s.sitePanel)
   if(outdoors){
-    if(s.sitePanel&&$('sitePanel').dataset.area!==String(s.campus)){
+    if(s.campus>0&&s.sitePanel&&$('sitePanel').dataset.area!==String(s.campus)){
       $('sitePanel').dataset.area=s.campus
       html('sitePanel',panelTitle(s.campus))
     }
@@ -147,10 +158,10 @@ function refresh(){
     active(document.querySelector('[data-act="bird"]'),s.campus===0)
   }
   if(!s.board)s.inspect=''
-  toggle($('ui'),'has-board',s.board)
+  toggle($('ui'),'has-board',s.board||aerial)
   toggle($('ui'),'isolated',s.single)
   toggle($('ui'),'clean',s.clean)
-  toggle($('shade'),'off',!s.board||s.clean)
+  toggle($('shade'),'off',!(s.board||aerial)||s.clean)
   display('restore',s.clean)
   display('layerPanel',s.layers)
   display('guideCard',s.guide)
@@ -176,7 +187,7 @@ function refresh(){
   $$('[data-scenario]').forEach(el=>active(el,+el.dataset.scenario===s.scenario))
   $$('[data-view]').forEach(el=>active(el,el.dataset.view===s.view))
   $$('[data-act].switch').forEach(el=>active(el,s[el.dataset.act]))
-  if(outdoors)active(dataButton,s.sitePanel)
+  if(outdoors)active(dataButton,siteData)
   $$('[data-layer]').forEach(el=>el.checked=s.show[el.dataset.layer])
   text('extra',s.single?(s.explode?'收拢拆分':'爆炸拆分'):'跟随工件')
   active($('extra'),s.explode||s.follow)
@@ -216,9 +227,10 @@ function updateStats(){
   $('strip').lastElementChild.style.left=((s.hub?p:phase/TAKT)*100)+'%'
   if(s.campus>=0){
     const stats=siteStats(s,world.campus)
-    html('siteInfo',s.trace?traceReading(s,line):siteBar(stats))
-    const rows=$('sitePanel').querySelector('.siteRows')
-    if(s.sitePanel&&rows)rows.innerHTML=siteRows(stats.items)
+    const aerial=s.campus===0&&s.aerialBoard
+    html('siteInfo',s.trace?traceReading(s,line):aerial?aerialBar(stats,world.campus):siteBar(stats))
+    if(aerial)showAerial(s,stats)
+    else if(s.campus>0&&s.sitePanel)$('sitePanel').querySelector('.siteRows').innerHTML=siteRows(stats.items)
     for(const c of stats.connected){
       world.campus.charging[c.n].pedestal.userData.paint=c.power>0?'#2bf5ac':'#ffbd30'
     }
@@ -267,6 +279,7 @@ function startTrace(stored=false){
   openVisit(trace,first)
 }
 function manual(){
+  if(state.campus===0)state.manualBird=true
   if(state.chase||state.tour||state.follow||state.view!=='3d'){
     state.chase=false
     state.tour=false;state.follow=false;state.view='3d';refresh()
@@ -293,6 +306,10 @@ function exitSite(){
   if(state.campus<0)return
   Object.assign(state,{campus:-1,chase:false,roof:false,board:state.previousBoard})
 }
+function frameBird(duration){
+  state.manualBird=false
+  rig.campus(0,state.siteAngle,state.view,duration,state.aerialBoard?{width:W,height:H}:null)
+}
 function area(index,angle=0,duration=1.45,keepTour=false){
   if(index===4&&!keepTour){exitSite();setZone(0);state.board=true;return}
   const s=state
@@ -301,7 +318,8 @@ function area(index,angle=0,duration=1.45,keepTour=false){
   if(s.campus<0)s.previousBoard=s.board
   Object.assign(s,{campus:index,siteAngle:angle,guide:false,single:false,focus:false,
     view:'3d',roof:index===0,board:false,chase:false,follow:false})
-  if(duration!==null)rig.campus(index,angle,'3d',duration)
+  if(index===0)frameBird(duration)
+  else if(duration!==null)rig.campus(index,angle,'3d',duration)
 }
 function setZone(index,duration){
   exitSite();clearMovement();leaveLayers()
@@ -364,6 +382,14 @@ async function act(key){
       else setZone(0)
       break
     case 'bird':area(0);break
+    case 'plantState':{
+      const stop=holdAt(s.t,s.stops)
+      if(!stop){area(4);break}
+      station(stop.id,0)
+      s.board=true
+      if(stop.type===1)s.torque='pack'
+      break
+    }
     case 'angle':area(s.campus,1-s.siteAngle,.97);break
     case 'chase':
       if(s.chase){area(8,1);break}
@@ -420,6 +446,7 @@ async function act(key){
       }
       break
     case 'board':
+      if(s.campus===0){s.aerialBoard=!s.aerialBoard;if(!s.manualBird)frameBird(.54);break}
       if(s.campus>=0){s.sitePanel=!s.sitePanel;break}
       if(s.explode)leaveExplosion()
       leaveLayers();s.guide=false;s.board=!s.board
@@ -474,9 +501,13 @@ async function act(key){
     case 'download':downloadReport();break
     case 'clean':s.clean=!s.clean;break
     case 'closePart':s.detail=null;break
-    case 'reset':
-      Object.assign(s,defaults());rig.zone(0)
+    case 'reset':{
+      const bird=s.campus===0
+      Object.assign(s,defaults())
+      if(bird)area(0)
+      else rig.zone(0)
       break
+    }
   }
   refresh()
 }
@@ -492,6 +523,20 @@ function interactions(){
     if(b.id==='stations'){showMenu('menu','stations');return}
     if(b.id==='brand'){showMenu('about','brand');return}
     const d=b.dataset
+    if(d.shoplane!==undefined){state.shopLane=+d.shoplane;updateStats();return}
+    if(d.hours!==undefined){state.powerHours=+d.hours;updateStats();return}
+    if(d.plug!==undefined){
+      state.selectedPlug=state.selectedPlug===+d.plug?null:+d.plug
+      updateStats();return
+    }
+    if(d.plantLine!==undefined){
+      closePop()
+      setZone(0)
+      const n=d.plantVin===undefined?null:+d.plantVin
+      Object.assign(state,{board:true,selectedLine:+d.plantLine,inspect:n===null?'production':'record',
+        historyFilter:emptyFilter(),recordId:n,recordTool:'pack'})
+      refresh();return
+    }
     if(d.visit!==undefined&&state.trace){openVisit(state.trace,+d.visit);refresh();return}
     if(d.history){
       const filter=state.historyFilter
@@ -525,12 +570,19 @@ function interactions(){
     }
     closePop()
     if(d.act){act(d.act);return}
-    if(d.sector!==undefined)area(+d.sector)
+    if(d.sector!==undefined){
+      if(b.closest('#campusBoard')){
+        state.sitePanel=true
+        if(+d.sector===4)state.selectedLine=state.shopLane
+      }
+      area(+d.sector)
+    }
     if(d.zone!==undefined)setZone(+d.zone)
     if(d.st!==undefined)station(+d.st)
     if(d.view){
       state.view=d.view;state.tour=state.follow=state.hub=state.chase=false;state.hubEnd=null
       if(state.trace&&d.view==='3d')rig.visit(VISITS[state.trace.index],state.trace.lane)
+      else if(state.campus===0)frameBird(1.1)
       else rig.standard(d.view,state)
     }
     if(d.scenario!==undefined)scenario(+d.scenario)
@@ -634,10 +686,18 @@ function markers(){
   const s=state
   const cell=world.cells[s.selectedLine][s.selected]
   $('leader').style.display='none'
+  const placed=[]
   for(let i=1;i<SECTORS.length;i++){
     const tag=$('sector'+i)
-    if(s.campus!==0||s.view==='front'||s.view==='side')tag.hidden=true
-    else locate(world.campus.anchors[i],[0,0,0],tag)
+    if(s.campus!==0||s.view==='front'||s.view==='side'){tag.hidden=true;continue}
+    point.setFromMatrixPosition(world.campus.anchors[i].matrixWorld).project(rig.camera)
+    const pos=Math.abs(point.z)<=1&&labelPosition((point.x+1)*W/2,(1-point.y)*H/2,placed,W,H,s.aerialBoard)
+    tag.hidden=!pos
+    if(!pos)continue
+    placed.push(pos)
+    tag.style.transform='translate3d('+pos.x+'px,'+pos.y+'px,0) translate(-50%,-50%)'
+    tag.style.setProperty('--shift',pos.shift+'px')
+    tag.style.setProperty('--lift',pos.lift+'px')
   }
   const fault=$('axisFault')
   fault.hidden=true
@@ -739,19 +799,32 @@ function animate(now){
     world.arms.visible=s.show[3]
   }
   engine.draw(rig.camera,s.t,rig.orbit.target)
+  const seeked=(!s.playing||dragging)&&lastPaint!==s.t
   dirty=false;lastPaint=s.t
   if(!s.clean)markers()
-  if(now-lastUI>114){updateStats();lastUI=now}
+  if(now-lastUI>114||seeked){updateStats();lastUI=now}
   requestAnimationFrame(animate)
 }
 async function start(){
   build();size()
+  if(location.hash==='#campus'){
+    document.title=$('aerialHeading').textContent
+    document.querySelector('#loader b').textContent='新能源整车工厂'
+    document.querySelector('#loader span').textContent='加载厂区与设备模型…'
+  }
   const assets=await readAssets()
   world=createLayout()
+  showAerial=createAerialBoard(world.campus)
   rig=createRig($('plant'),manual)
   rig.orbit.addEventListener('change',()=>{dirty=true})
   engine=createRenderer($('plant'),world,assets)
-  interactions();refresh()
+  interactions()
+  if(location.hash==='#campus')area(0,0,0)
+  window.addEventListener('hashchange',()=>{
+    if(location.hash==='#campus'){state.aerialBoard=true;state.clean=false;area(0);refresh()}
+    else if(!location.hash&&state.campus>=0){setZone(0);refresh()}
+  })
+  refresh()
   animate(performance.now())
   $('loader').style.opacity=0
   setTimeout(()=>display('loader',false),430)

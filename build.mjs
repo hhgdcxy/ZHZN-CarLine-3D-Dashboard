@@ -21,7 +21,7 @@ for(const [,id] of template.matchAll(/\sid=["']([^"']+)["']/g)){
 }
 const page=template
   .replace('<!doctype html>',()=>`<!doctype html>\n<!-- Three.js\n${read('node_modules/three/LICENSE').trim()}\n-->`)
-  .replace('/*STYLES*/',()=>read('src/screen.css')+'\n'+read('src/telemetry.css')+'\n'+read('src/campus.css'))
+  .replace('/*STYLES*/',()=>['screen','telemetry','campus','aerial'].map(name=>read('src/'+name+'.css')).join('\n'))
   .replace('/*APP*/',()=>js.replace(/<\/script/ig,'<\\/script'))
   .replace(/\r\n/g,'\n').replace(/[ \t]+$/gm,'')
 writeFileSync('index.html',page)

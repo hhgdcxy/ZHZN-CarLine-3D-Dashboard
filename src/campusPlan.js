@@ -35,6 +35,10 @@ export const HALLS=[1,2,3,5]
 export const PARK_TOUR=[0,1,2,3,5,4,8,6,7,9]
 export const sitePoint=([x,y,z])=>[x,z,-y]
 export const sectorCode=i=>String(i).padStart(2,'0')
+export function sectorAnchor(i){
+  const [x,y,,,h]=SECTORS[i].bounds
+  return [x+(i===7?3:0),y+(i===7?-17:i===6?10:0),h+2]
+}
 export const chargingRows=[-26.25,-14]
 export const carparkRows=[-1.5,8,17.5,27,36.5]
 export const outboundY=[-18,2,22]

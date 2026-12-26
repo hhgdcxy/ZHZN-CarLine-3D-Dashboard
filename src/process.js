@@ -281,30 +281,42 @@ export function createProcesses(rooms,kit){
       for(const f of updates[id])f(t,lines)
     }
   }
-  function readings(id,t,a,b){
+  // The aerial board can read a covered shop without rendering its interior.
+  function status(t,s){
+    const lane=s.line
+    const press=pressPose(t,lane)
+    let points=0,firing=0,possible=0
+    for(const c of weldCells)if(c.lane===lane)for(const tool of c.tools){
+      const work=weldPose(s.p,c.id,tool.hand,tool.side)
+      points+=work.count
+      possible+=E_POINTS
+      if(work.fire&&!s.hold)firing++
+    }
+    const weld=s.hold?'联锁等待':s.travel>0?'滑橇移送':s.p>.88?'夹具释放':s.p<.13?'车身定位':'门槛点焊'
+    const paint=paintPass(s.p)
+    const coating=s.hold?'联锁等待':s.travel>0?'出房转序':paint.label
+    const lift=handover(s)
+    return {press,weld,points,firing,possible,coating,coverage:paint.coverage,
+      outlet:s.hold?'联锁等待':lift.outlet,height:lift.sendZ}
+  }
+  function readings(id,t,a,b,lane=0){
+    const s=lane?b:a,key=lane?'B 线':'A 线'
+    const k=status(t,s)
     if(id===1){
-      const row=pressPose(t)
-      return [['一线工序',row.name],['二线工序',pressPose(t,1).name],['滑块距闭模点',Math.round(1000*row.lift)+' mm'],
-        ['压机数量','2 线 × 3 台'],['冲次频率',60/pressCycle+' 次/分 · 单线'],['下次转序',mod(.584*pressCycle-t,pressCycle).toFixed(1)+' s']]
+      return [['A 线工序',pressPose(t).name],['B 线工序',pressPose(t,1).name],[key+'距闭模点',Math.round(1000*k.press.lift)+' mm'],
+        ['压机数量','2 线 × 3 台'],['冲次频率',60/pressCycle+' 次/分 · 单线'],[key+'下次转序',mod(.584*pressCycle-k.press.phase,pressCycle).toFixed(1)+' s']]
     }
     if(id===2){
-      let points=0,firing=0
-      for(const c of weldCells)if(!c.lane)for(const tool of c.tools){
-        const work=weldPose(a.p,c.id,tool.hand,tool.side)
-        points+=work.count
-        if(work.fire)firing++
-      }
-      return [['一线本轮焊点',points+' / '+12*E_POINTS],['动作状态',a.hold?'联锁等待':a.travel>0?'滑橇移送':a.p>.88?'夹具释放':a.p<.13?'车身定位':'门槛点焊'],
-        ['当前通电',firing+' 把焊钳'],['一线中段车号','EV-'+pad(vin(a,SLOT.weld+2),6)],['机器人数量',weldCells.length*4+' 台'],['焊接单元',weldCells.length+' 组']]
+      return [[key+'本轮焊点',k.points+' / '+k.possible],['动作状态',k.weld],
+        ['当前通电',k.firing+' 把焊钳'],[key+'中段车号','EV-'+pad(vin(s,SLOT.weld+2,lane),6)],['机器人数量',weldCells.length*4+' 台'],['焊接单元',weldCells.length+' 组']]
     }
     if(id===3){
-      const {label,coverage}=paintPass(a.p)
-      return [['一线状态',a.hold?'联锁等待':a.travel>0?'出房转序':label],['本车喷涂进度',(100*coverage).toFixed(1)+'%'],
-        ['色漆工位车号','EV-'+pad(vin(a,SLOT.paint+2,0),6)],['表面处理','2 个工位'],['作业喷头','10 个 / 喷房'],['终检光廊','2 条']]
+      return [[key+'状态',k.coating],['本车喷涂进度',(100*k.coverage).toFixed(1)+'%'],
+        ['色漆工位车号','EV-'+pad(vin(s,SLOT.paint+2,lane),6)],['表面处理','2 个工位'],['作业喷头','10 个 / 喷房'],['终检光廊','2 条']]
     }
     const count=racks.filter(r=>r.loaded).length
     return [['库存占用',count+' / '+racks.length+' 台'],['可用库位',racks.length-count+' 个'],['堆垛机',stackers.length+' 台'],
-      ['A 线出口','EV-'+pad(vin(a,SLOT.outbound,0),6)],['B 线出口','EV-'+pad(vin(b,SLOT.outbound,1),6)],['A 线升降台',a.hold?'联锁等待':handover(a).outlet]]
+      ['A 线出口','EV-'+pad(vin(a,SLOT.outbound,0),6)],['B 线出口','EV-'+pad(vin(b,SLOT.outbound,1),6)],[key+'升降台',k.outlet]]
   }
-  return {update,readings,pressLines,weldCells,booths,racks,stackers,products}
+  return {update,status,readings,pressLines,weldCells,booths,racks,stackers,products}
 }

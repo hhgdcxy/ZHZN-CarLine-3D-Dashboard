@@ -1,0 +1,120 @@
+/* The plant view keeps a clear central viewport for the nine clickable buildings. */
+#campusBoard{position:absolute;inset:0;z-index:4;color:#fafbf9}
+#campusBoard .displayTitle{border-bottom:2px solid #ffd347;background:linear-gradient(180deg,#141c25f2,#17212dd6)}
+#campusBoard .displayTitle h1{letter-spacing:3.8px}
+#campusBoard .displayTitle small{letter-spacing:4.1px}
+#campusBoard .summaryKpis>div{width:130px;background:linear-gradient(125deg,#141d25ea,#1d2833ce)}
+#campusBoard .column{
+  width:314px;top:max(85px,calc(39% - 268px));height:auto;gap:11px;
+  --fill:#ffce35;--teal:#64e7dc;
+}
+#campusBoard .column .panel{background:linear-gradient(115deg,#18232eef,#121c26e3 75%,#1a2530e3)}
+#campusBoard .column .panel header{background:linear-gradient(100deg,#ffce2612,transparent 76%)}
+#campusBoard .column .panel button:focus-visible{outline:2px solid var(--sun);outline-offset:-2px}
+#campusBoard .column .panel button{font-variant-numeric:tabular-nums}
+.plantMeta{
+  height:39px;line-height:39px;display:flex;align-items:center;gap:13px;justify-content:space-between;
+  color:#fff;font-size:15px;padding:0 14px;white-space:nowrap;letter-spacing:.6px;
+  background:linear-gradient(112deg,#1c2a34db,#1b2530ba);border-bottom:1px solid #ffce263d;
+  clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))
+}
+.plantMeta time{font:600 18px var(--num);letter-spacing:1px}
+#plantState{color:var(--ok);font-weight:600;background:none;pointer-events:auto;padding:0;letter-spacing:.6px}
+#plantState:hover{text-decoration:underline;text-underline-offset:3px}
+#plantState:before{display:inline-block;content:"";width:7px;height:7px;margin-right:10px;background:currentColor;border-radius:50%;box-shadow:0 0 9px currentColor;vertical-align:2px}
+#plantState.bad{color:var(--red)}
+#plantClock{font-size:23px}
+
+/* Production and inspection */
+.shiftLines{height:184px}
+#lineMeters{padding:3px 9px 2px}
+#lineMeters button{display:block;width:100%;padding:4px 5px 8px;text-align:left}
+#lineMeters button+button{--fill:var(--teal)}
+#lineMeters div,.shiftLines footer{display:flex;align-items:baseline;gap:7px}
+#lineMeters div{height:30px;font-size:14px}
+#lineMeters b{font-size:16px;letter-spacing:.6px}
+#lineMeters span{color:var(--ok);font-size:13px}
+#lineMeters strong{font:600 19px var(--num);margin-left:auto}
+#lineMeters i,#stockMeters i{position:relative;display:block;height:6px;border-radius:1px;background:linear-gradient(to right,var(--fill) var(--count),#ffffff26 var(--count))}
+#lineMeters em{position:absolute;top:-3px;left:clamp(0px,var(--goal),calc(100% - 2px));height:12px;width:2px;background:white}
+#lineMeters .stopped{--fill:var(--red)}
+#lineMeters .stopped span,#shopReadings .stopped b{color:var(--red)}
+.shiftLines footer{border-top:1px solid var(--rule);font-size:14px;line-height:40px;padding:0 14px;color:var(--muted);justify-content:space-between}
+.shiftLines footer span:before{content:'';display:inline-block;width:2px;height:11px;background:white;margin-right:8px}
+.shiftLines footer b{color:var(--ok)}
+.shopStatus{height:216px}
+#shopReadings,#plantRecords{padding:3px 10px}
+#shopReadings button,#plantRecords button{
+  display:grid;grid-template-columns:26px 87px 1fr 72px;padding:0 3px;align-items:center;
+  text-align:left;width:100%;height:33px;border-radius:1px;font-size:15px
+}
+#shopReadings button+button,#plantRecords button+button{border-top:1px dashed var(--rule)}
+#shopReadings small{font:600 14px var(--num);color:var(--sun)}
+#shopReadings b{font-size:14px;color:var(--teal);font-weight:500}
+#shopReadings strong{font-size:14px;text-align:right;font-weight:500;color:#e5ecf1}
+.departures{height:180px}
+#plantRecords button{grid-template-columns:72px 30px 1fr 55px;font:15px var(--num);height:32px}
+#plantRecords time{color:var(--muted);font-size:14px}
+#plantRecords b{color:var(--sun)}
+#plantRecords b[data-lane="1"]{color:var(--teal)}
+#plantRecords strong{text-align:right;font:600 14px "Microsoft YaHei",sans-serif}
+#plantRecords p{color:var(--muted);text-align:center;font-size:15px;padding-top:43px}
+
+/* Curves share a zero baseline and one kW scale. */
+.siteEnergy{height:218px}
+.powerLegend{display:flex;align-items:center;gap:6px;padding:5px 8px 0}
+.powerLegend button{flex:1;text-align:left;font-size:13px;color:#dae5eb;line-height:22px;padding:2px 6px!important}
+.powerLegend button+button{--fill:var(--teal)}
+.powerLegend span:before{content:"";display:inline-block;background:var(--fill);height:3px;width:13px;margin-right:6px;vertical-align:4px}
+.powerLegend b{color:var(--fill);font:600 24px/29px var(--num);margin-right:3px}
+#powerChart{position:relative;cursor:crosshair;touch-action:none;margin:0 12px;color:var(--muted);font:13px var(--num)}
+#powerChart svg{display:block;overflow:visible;width:100%;height:auto}
+#powerChart text{font:12px var(--num);fill:#c0d1db}
+#powerChart footer{display:flex;align-items:center;justify-content:space-between;margin:0 1px 0 19px;line-height:16px}
+#powerChart:focus-visible{outline:1px dashed #ffd756}
+#powerReading{position:absolute;bottom:100%;white-space:nowrap;color:#fff;background:#13212cfa;border-bottom:1px solid #ffffff4f;text-align:center;font:14px/29px "Microsoft YaHei",sans-serif;inset-inline:0}
+#powerReading:not([hidden]){pointer-events:none}
+
+/* Two rows correspond to the actual charger banks in the scene. */
+.plugPanel{height:222px}
+.plugPanel .eff{height:97px;padding:0 19px;gap:22px}
+.plugPanel .eff p{line-height:27px;font-size:14px}
+.plugPanel .eff p:first-child strong{color:var(--teal)}
+.plugPanel .eff p:nth-child(2) strong{color:var(--sun)}
+.plugPanel .eff .gauge{width:81px;height:81px}
+.plugPanel .gauge strong{font-size:19px;line-height:21px}
+.plugPanel .gauge em{font:12px "Microsoft YaHei";letter-spacing:0;color:#d5e4e7}
+.plugPanel .gauge:before{background:repeating-conic-gradient(#77eee5a8 0deg 1deg,transparent 1deg 7.5deg)}
+#chargeArc{position:absolute;inset:4px;border-radius:50%;mask:radial-gradient(transparent 56%,#000 58%);background:conic-gradient(var(--teal) var(--charge),#ffffff24 var(--charge))}
+#plugMap{display:grid;grid-template-columns:repeat(20,1fr);gap:5px 3px;margin:2px 14px 0}
+#plugMap button{height:20px;position:relative;border:1px solid #f6fbff49;border-radius:2px;background:#c0dbe513}
+#plugMap button.charging{--fill:var(--teal)}
+#plugMap button:is(.charging,.charged){background:linear-gradient(to top,var(--fill) var(--soc),#f7ffff0c var(--soc));border-color:color-mix(in srgb,var(--fill) 60%,transparent)}
+#plugMap button:hover,#plugMap button[aria-pressed="true"]{box-shadow:0 0 0 1.5px #fff;border-color:white}
+#plugInfo{text-align:center;font-size:13.5px;line-height:33px;color:#deedf1;white-space:nowrap}
+.siteLogistics{height:140px}
+#stockMeters{padding:3px 9px}
+#stockMeters button{display:flex;align-items:center;gap:9px;width:100%;height:30px;padding:0 4px}
+#stockMeters i{height:9px;mask:repeating-linear-gradient(90deg,#000 0 5px,transparent 5px 7px);flex:1}
+#stockMeters button:first-child i{--fill:#80b9ff}
+#stockMeters button:nth-child(2) i{--fill:var(--teal)}
+#stockMeters strong{font:600 16px var(--num);text-align:right;width:68px}
+#stockMeters span{font-size:15px}
+
+/* Move the area selector clear of the heading and group it with playback. */
+.aerial-board #top{height:auto;bottom:0}
+.aerial-board #top .subnav{left:50%;top:auto;bottom:126px;transform:translateX(-50%)}
+.aerial-board #campusnav{
+  background:linear-gradient(110deg,#19232cf3,#131d27e8);padding:5px 13px;gap:1px;color:#f4f9fd;
+  border:0;border-bottom:2px solid var(--sun);border-radius:0;
+  clip-path:polygon(1.6% 0,98.4% 0,100% 100%,0 100%)
+}
+.aerial-board #campusnav button{font-size:15px;padding:0 11px;height:34px;border-radius:4px}
+.aerial-board #campusnav button:hover{background:#ffffff22}
+.aerial-board #campusnav button.on{background:var(--gold)}
+.aerial-board #campusnav button:not(.on) small{color:var(--sun)}
+.aerial-board #siteInfo{justify-content:space-between;gap:10px}
+.aerial-board #alerts{top:149px}
+.aerial-board.compactNav #campusnav button{font-size:14px;padding:0 7px}
+.aerial-board.compactNav #campusnav button[data-sector="0"]{display:none}
+.aerial-board.compactNav #brand b{font-size:17px}
