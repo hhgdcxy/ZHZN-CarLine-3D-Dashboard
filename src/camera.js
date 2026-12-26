@@ -3,7 +3,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {ease,STATIONS,clamp} from './simulation.js'
 import {LINES} from './layout.js'
 import {TRANSFER,SLOT} from './flow.js'
-import {SECTORS,sitePoint} from './campusPlan.js'
+import {SECTORS,sitePoint,chargeShot} from './campusPlan.js'
 import {aerialFrame} from './aerialLayout.js'
 // Display coordinates are Y-up. Blender and the factory arrangement use Z-up.
 const shots=[
@@ -55,9 +55,10 @@ export function createRig(canvas,onManual){
     const x=STATIONS[i].x,z=-LINES[line]
     to([x,3.239,z],[x-5.416,6.389,z+14.529],.711)
   }
-  function campus(i,angle=0,mode='3d',duration=1.37,frame=null){
+  function campus(i,angle=0,mode='3d',duration=1.37,frame=null,plug=null){
     if(i===0&&frame)return to(...aerialFrame(frame,angle,mode,camera.fov),duration)
-    const [target,from]=SECTORS[i].shots[angle].map(sitePoint)
+    const pose=i===6&&angle===1&&plug!==null?chargeShot(plug):SECTORS[i].shots[angle]
+    const [target,from]=pose.map(sitePoint)
     if(mode==='3d'){
       if(i===0||i===8&&angle===0){
         const [cx,cy,w,h,height]=SECTORS[i].bounds
@@ -116,7 +117,7 @@ export function createRig(canvas,onManual){
   }
   function standard(mode,options){
     if(mode==='3d'&&options.campus>0&&options.roof)return facade(options.campus)
-    if(options.campus>=0)return campus(options.campus,options.siteAngle,mode)
+    if(options.campus>=0)return campus(options.campus,options.siteAngle,mode,1.37,null,options.selectedPlug)
     const {selected:i,selectedLine:line,single,explode,focus,zone:region}=options
     if(mode==='3d'){
       if(explode) return rig.explode(i,line)

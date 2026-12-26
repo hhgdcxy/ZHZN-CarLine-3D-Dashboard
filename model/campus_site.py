@@ -30,6 +30,22 @@ for x in (-94,94):
     for y in (-40,43):crosswalk(x,y,11,pi/2)
 for x in (-82,22,126):
     for y in (67,128):crosswalk(x,y,11,pi/2)
+# Keep-clear junctions on the main through road. Clip each painted diagonal to the box.
+for x,y in ((-94,-53),(94,-53),(22,56),(126,56)):
+    radius=5.254
+    for sign in (-1,1):
+        pad(x+radius*sign,y,.014,.152,2*radius,'marking')
+        pad(x,y+radius*sign,.014,2*radius,.152,'marking')
+        for j in range(-3,4):
+            d=j*radius*.5
+            a=max(-radius,-radius-d)
+            b=min(radius,radius-d)
+            stripe((x+a,y+sign*(a+d)),(x+b,y+sign*(b+d)),.017,.098,'marking')
+for s in (-1,1):
+    for k in (-1,1):
+        pad(s*184+k*5.249,-53+k*2.943,.032,.275,5.067,'stripe')
+        for j in range(3):
+            pad(s*184+k*(7.207+j*1.416),-53+k*2.943,.028,.208,4.531,'marking')
 for x in (-184,-116,-72,-38,14,69,116,175):
     for y in (-60.97,48.27,64.18):
         pad(x,y,-.017,6.6,1.35,'asphalt')
@@ -108,6 +124,15 @@ for s in (-1,1):
     for j in range(24):
         t=angle+j*pi/24
         box((cx+27.08*cos(t),-96+27.08*sin(t),.415),(.162,.17,.83),'iron')
+        if j%3==1:
+            # Inward-facing retroreflective chevrons above the guard rail.
+            p=Vector((cx+27.08*cos(t),-96+27.08*sin(t),1.426))
+            r=Matrix.Rotation(t,3,'Z')
+            box(p,(.148,1.424,.823),'midnight',rot=r)
+            box(p+Vector((0,0,-.546)),(.098,.098,.607),'iron')
+            for k in (-1,1):
+                for dx in (-1,1):
+                    beam(p+r@Vector((-.084,k*.338+.209,0)),p+r@Vector((-.084,k*.338-.149,.304*dx)),.137,.089,'safety')
     for j in range(74):
         if s>0 and -28<=-146+4*j<=-19:continue
         box((-146+4*j,-96+s*27.08,.415),(.158,.161,.83),'iron')
@@ -135,6 +160,75 @@ for y in (-119.05,-115.11):
 for x in (-6,-4,-2,2,4,6):
     box((x,-121.982,.48),(.121,.178,.96),'orange')
     box((x,-121.982,.693),(.143,.205,.122),'white')
+
+# Proving-ground timing station. Its access spur continues across the track into the infield.
+pad(-3.421,-96,-.012,49.963,20.827,'asphalt')
+pad(-23.5,-82.544,-.011,8.78,5.916,'road')
+pad(-3.422,-106.273,.012,49.528,.155,'stripe')
+pad(1.257,-85.727,.012,40.17,.155,'stripe')
+for s in (-1,1):
+    pad(-23.5+s*4.19,-82.584,.009,.157,5.476,'stripe')
+    for j in range(3):
+        pad(s*14.349,-98.861+j*3.101,.018,6.675,.113,'stripe')
+    pad(s*17.677,-95.762,.018,.113,6.306,'stripe')
+for x in (-21,13):arrow(x,-103.286,0,2.91,.022)
+arrow(-23.611,-89.487,-pi/2,2.711,.022)
+for x in (-10.106,10.106):
+    pad(x,-96.241,.019,.135,9.398,'marking')
+    for j in range(9):stripe((x-.491,-100.69+j*1.077),(x+.491,-100.347+j*1.077),.022,.176,'marking')
+
+box((0,-95.67,.119),(16.482,9.073,.261),'kerb',.347)
+box((-1.946,-95.64,1.89),(10.759,7.369,3.42),'facade')
+box((-1.946,-95.64,.527),(10.889,7.426,.544),'iron')
+box((-1.946,-95.64,3.554),(11.458,8.227,.338),'midnight')
+box((-1.946,-95.64,3.811),(11.389,8.142,.194),'safety')
+box((-1.946,-95.64,5.147),(10.571,7.221,2.561),'spandrel')
+for s in (-1,1):
+    for i in range(8):
+        box((-1.946+(i-3.5)*1.492,-95.64+s*3.634,5.147),(.158,.149,2.558),'enamel')
+    for i in range(5):
+        box((-1.946+5.32*s,-95.64+(i-2)*1.638,5.147),(.147,.159,2.557),'enamel')
+    box((-1.946,-95.64+s*3.681,4.492),(10.748,.084,.088),'zinc')
+    box((-1.946+s*5.361,-95.64,4.492),(.077,7.32,.088),'zinc')
+box((-1.946,-95.64,6.482),(11.582,8.253,.271),'iron')
+box((-1.946,-95.64,6.697),(11.691,8.381,.188),'enamel')
+box((-1.946,-95.64,6.826),(11.137,7.794,.127),'zinc')
+box((-1.946,-99.784,6.222),(11.266,.162,.251),'safety')
+for i in range(3):
+    x=.966-i*3.281
+    box((x,-99.387,1.769),(2.329,.152,2.256),'iron')
+    for j in range(9):box((x,-99.489,.847+j*.232),(2.218,.079,.201),'zinc')
+    box((x,-99.571,2.562),(1.796,.093,.364),'midnight')
+    box((x,-99.574,2.992),(1.322,.147,.076),'ice')
+    for s in (-1,1):box((x+s*1.292,-99.532,1.623),(.079,.114,2.561),'orange')
+# Exterior stair to the observation deck, with intermediate stringers and handrails.
+box((4.618,-92.867,3.792),(2.249,2.362,.225),'iron')
+box((3.431,-93.011,4.986),(.114,1.32,2.201),'midnight')
+box((3.512,-93.012,5.237),(.079,1.032,1.319),'spandrel')
+handrail(4.617,-91.731,3.912,2.218,0,.988)
+handrail(5.71,-92.852,3.912,2.251,1,.988)
+for j in range(20):
+    y=-99.638+j*.289
+    z=.425+j*.174
+    box((4.656,y,z),(1.699,.309,.114),'zinc')
+    box((4.656,y-.131,z+.064),(1.694,.042,.022),'yellow')
+for x in (3.854,5.481):
+    beam((x,-99.888,.229),(x,-93.82,3.719),.103,.184,'iron')
+    beam((x,-99.796,1.357),(x,-93.789,4.91),.079,.077,'safety')
+    for j in range(6):box((x,-99.717+1.164*j,.838+j*.691),(.064,.066,1.132),'safety')
+    box((x,-91.945,1.994),(.164,.173,3.579),'iron')
+# Roof telemetry mast, radio panels and twin track-facing optical heads.
+box((-5.336,-93.519,7.047),(1.126,1.133,.347),'iron')
+rod((-5.336,-93.519,7.127),(-5.336,-93.519,11.371),.102,'zinc',8,.063)
+for s in (-1,1):
+    beam((-5.336+s*1.378,-94.832,6.882),(-5.336,-93.519,8.931),.057,.055,'iron')
+    box((-5.336+s*.273,-93.519,9.724),(.154,.433,1.188),'enamel')
+    for z in (9.371,10.022):box((-5.336+s*.157,-93.519,z),(.357,.112,.096),'iron')
+    x=-1.945+4.654*s
+    box((x,-99.057,7.168),(.153,.161,.632),'iron')
+    box((x,-99.125,7.497),(.406,.687,.292),'enamel',rot=Matrix.Rotation(.18,3,'X'))
+    rod((x,-99.442,7.431),(x,-99.568,7.416),.114,'midnight',10)
+rod((-5.336,-93.519,11.363),(-5.336,-93.519,11.579),.098,'ruby',8)
 group('ProvingLoop')
 
 # Irregular faceted foliage, built once and instanced with varying scale and orientation.
@@ -193,12 +287,22 @@ box((0,0,2.59),(3.617,1.682,.143),'enamel',.071)
 for s in (-1,1):
     box((2.823*s,0,.822),(.38,.436,1.442),'orange',.042)
     box((2.823*s,0,1.539),(.438,.441,.183),'graphite',.037)
-    box((2.823*s,s*.238,1.539),(.266,.071,.093),'green')
+    box((2.823*s,s*.238,1.263),(.266,.071,.093),'green')
     rod((1.922*s,s*.61,.273),(1.922*s,s*.612,1.914),.06,'graphite')
     box((1.922*s,s*.61,1.949),(.312,.22,.173),'white')
+    # Outboard bearing carries the full-length arm clear of the roof as it rises.
+    box((3.381*s,s*.168,.857),(.211,.296,1.316),'navy')
+    box((3.381*s,s*.196,1.538),(.231,.379,.384),'orange')
+    box((3.923*s,-s*.431,1.331),(.126,.134,2.269),'iron')
+    box((3.923*s,-s*.431,2.487),(.436,.294,.273),'enamel')
+    rod((4.119*s,-s*.431,2.488),(4.206*s,-s*.431,2.488),.108,'black',10)
+    rod((4.205*s,-s*.431,2.488),(4.214*s,-s*.431,2.488),.073,'lens',10)
 group('SecurityGate')
-box((0,2.67,0),(.13,5.351,.136),'enamel')
-for i in range(9):box((0,.389+i*.574,0),(.142,.269,.148),'red')
-rod((-.183,.002,0),(.186,.002,0),.162,'iron')
+arm_x=.864
+box((arm_x,2.67,0),(.13,5.351,.136),'enamel')
+for i in range(9):box((arm_x,.389+i*.574,0),(.142,.269,.148),'red')
+rod((-.183,.002,0),(arm_x+.124,.002,0),.107,'iron',12)
+rod((arm_x-.104,0,0),(arm_x+.115,0,0),.163,'graphite',12)
+rod((arm_x+.117,0,0),(arm_x+.146,0,0),.091,'yellow',10)
 group('EntryBarrier')
 export_parts('campus_site')

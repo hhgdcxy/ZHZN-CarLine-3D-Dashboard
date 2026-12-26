@@ -6,7 +6,7 @@ for side in (-1,1):
         bolt((x,.788*side,.188),(0,0,1),.012)
         bolt((x,.788*side,.096),(0,0,-1),.018)
     box((.01,.722*side,.142),(2.216,.029,.02),'aluminium')
-    box((side*1.146,0,.147),(.042,1.487,.026),'satin',.009)
+    box((side*1.118,0,.147),(.042,1.432,.026),'satin',.009)
     for k in range(5):
         box((0,side*(.105+.136*k),.095),(2.128,.039,.012),'titanium',.005)
     for k in range(6):
@@ -70,9 +70,9 @@ for s in (-1,1):
     for v in (-1,1):
         for j in range(5):
             t=.558+j*.026
-            lathe((x,0,.357),(0,v,0),[(t,.054+j*.004),(t+.012,.067+j*.004),(t+.024,.054+j*.004)],'rubber',12,True,False)
-        rod((x,.491*v,.357),(x,.557*v,.357),.049,'satin')
-        rod((x,.393*v,.357),(x,.438*v,.357),.043,'nickel')
+            lathe((x,0,.365),(0,v,0),[(t,.054+j*.004),(t+.012,.067+j*.004),(t+.024,.054+j*.004)],'rubber',12,True,False)
+        rod((x,.491*v,.365),(x,.557*v,.365),.049,'satin')
+        rod((x,.393*v,.365),(x,.438*v,.365),.043,'nickel')
         rod((x,.307*v,.343),(x,.366*v,.343),.099,'titanium',16)
         rivet_ring((x,.366*v,.343),(0,v,0),.079,8,.012)
         # Coil and damper tucked inboard of the barrel.
@@ -90,6 +90,29 @@ for s in (-1,1):
             y=(.042+j*.059)*v
             rod((1.28*s,y,.552),(1.337*s,y,.552),.024,'titanium',9)
             rod((1.244*s,y,.552),(1.281*s,y,.552),.02,'orangeHV',9)
+    # Front/rear subframes. Tie both A-arm pivots into the motor mounts, then
+    # bridge the two rails on the inboard side of the reduction gear.
+    for k in (-1,1):
+        box((x+k*.191,0,.18),(.068,1.052,.057),'iron',.019)
+        for v in (-1,1):
+            box((x+k*.174,.369*v,.2),(.109,.154,.056),'titanium',.018)
+            beam((x+k*.191,.507*v,.189),(x+k*.133,.307*v,.351),.054,.061,'iron')
+            beam((x+k*.191,.414*v,.195),(x,.606*v,.411),.05,.044,'titanium')
+            bolt((x+k*.191,.489*v,.209),(0,0,1),.014)
+    for v in (-1,1):
+        beam((x-.19,.49*v,.179),(x+.19,.49*v,.179),.056,.053,'iron')
+        beam((x-.188*s,.49*v,.18),(x-.387*s,.626*v,.16),.063,.059,'titanium')
+        box((x-.374*s,.616*v,.172),(.086,.092,.034),'nickel',.009)
+        bolt((x-.365*s,.621*v,.192),(0,0,1),.015)
+        # Coaxial output bearing and guide bush. Route the sensing line to the
+        # top of the damper so the brake hose reaches a physical connector.
+        lathe((x,0,.365),(0,v,0),[(.334,.086),(.351,.079),(.383,.066),(.402,.055)],'iron',20)
+        lathe((x,.604*v,.695),(0,0,1),[(-.011,.078),(0,.082),(.009,.069),(.02,.046)],'titanium',22)
+        box((x-.081,.647*v,.618),(.046,.041,.052),'iron',.008)
+        pipe(bez((x-.081,.647*v,.622),(x-.097,.564*v,.723),(x+.037,.366*v,.609),(x+.112,.216*v,.58)),.006,'gasket',6)
+        for j in range(2):
+            lathe((x,0,.343),(0,v,0),[(.204+j*.024,.168),(.209+j*.024,.183),
+                  (.213+j*.024,.183),(.217+j*.024,.166)],'nickel',22,True,False)
     for j in range(9):
         box((x-.126+j*.031,0,.625),(.014,.33,.018),'aluminium')
     for a in (-1,1):

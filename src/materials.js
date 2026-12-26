@@ -37,22 +37,24 @@ function concreteTexture(){
   return t
 }
 export function factorySurface(type){
-  const floor=type==='floor'
+  const floor=type==='floor',lacquer=type==='lacquer'
   const transparent=type==='clear'||type==='glass'
   const grain=floor?concreteTexture():null
-  const m=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,metalness:1,roughness:1,
+  const Material=lacquer?T.MeshPhysicalMaterial:T.MeshStandardMaterial
+  const m=new Material({side:T.DoubleSide,vertexColors:true,metalness:1,roughness:1,
     transparent,opacity:type==='glass'?.84:type==='clear'?.211:1,
     depthWrite:!transparent,envMapIntensity:1,forceSinglePass:true})
+  if(lacquer){m.clearcoat=.6;m.clearcoatRoughness=.148}
   m.customProgramCacheKey=()=>'ev04-'+type
   m.onBeforeCompile=s=>{
     const coating=type==='coating'
     const decal=floor?'varying vec2 floorUV;':coating?'varying vec2 coatDistance;':''
     const coord=floor?'floorUV = (modelMatrix * instanceMatrix * vec4(position,1.)).xz;':coating?'coatDistance=vec2(position.x-coatEdge,finish.w);':''
     if(floor)s.uniforms.grainMap={value:grain}
-    s.vertexShader=(coating?'attribute float coatEdge;':'')+'attribute vec4 finish; varying vec3 fStyle; '+decal+'\n'+s.vertexShader
+    s.vertexShader=(coating?'attribute float coatEdge;':'')+'attribute vec4 finish; varying vec4 fStyle; '+decal+'\n'+s.vertexShader
       .replace('#include <color_vertex>',`
         vColor = mix(color,instanceColor,finish.w);
-        fStyle = finish.xyz;
+        fStyle = finish;
         ${coord}`)
     let surfaceCode='float roughnessFactor = fStyle.x;'
     if(coating)surfaceCode+=`
@@ -73,8 +75,9 @@ export function factorySurface(type){
         roughnessFactor = clamp(fStyle.x - .23 + grit.y*.174 + speck.g*.127 - pad*.035, .28, .75);
       `
     }
-    s.fragmentShader='varying vec3 fStyle; '+decal+(floor?'uniform sampler2D grainMap;':'')+'\n'+s.fragmentShader
+    s.fragmentShader='varying vec4 fStyle; '+decal+(floor?'uniform sampler2D grainMap;':'')+'\n'+s.fragmentShader
       .replace('#include <roughnessmap_fragment>',surfaceCode)
+      .replace('#include <lights_physical_fragment>',lacquer?'#include <lights_physical_fragment>\nmaterial.clearcoat *= fStyle.w;':'#include <lights_physical_fragment>')
       .replace('#include <metalnessmap_fragment>','float metalnessFactor = fStyle.y;')
       .replace('#include <emissivemap_fragment>','totalEmissiveRadiance += fStyle.z*diffuseColor.rgb;')
   }

@@ -1,23 +1,10 @@
 import {SECTORS,sectorCode,pvModulesPerTable,trackStart} from './campusPlan.js'
 import {lapPoint,mod} from './routes.js'
-import {lineAt,lineTotals,SHIFT,stamp,wallTime,labelVin} from './telemetry.js'
-import {clamp,TAKT} from './simulation.js'
+import {lineAt,lineTotals,SHIFT,stamp,lossTime,wallTime,labelVin} from './telemetry.js'
+import {TAKT} from './simulation.js'
+import {stationPower,chargeStatus,chargeKW} from './charging.js'
+export {stationPower} from './charging.js'
 
-export function stationPower(t,n){
-  // Constant-power charge to 70% followed by a taper. Integral is used for a coherent virtual SOC.
-  const cap=100
-  const start=22+mod(n*17,23)
-  const fullRate=68+mod(n*13,29)
-  const secPerPct=cap*36/fullRate
-  const to70=(70-start)*secPerPct
-  const tail=28*secPerPct
-  const total=to70+tail
-  const age=mod(t+n*617,total+193)
-  const f=clamp((age-to70)/tail)
-  const pct=age<to70?start+age/secPerPct:70+28*(f-.5*f*f)
-  const power=fullRate*(1-f)
-  return {n,pct,power,remaining:Math.max(0,total-age),energy:(pct-start)*cap/100}
-}
 function pvPower(t,peak){
   const hour=mod((t+SHIFT.history)/3600+SHIFT.startHour,24)
   return peak*.842*Math.max(0,Math.sin((hour-6)/12*Math.PI))**1.38
@@ -73,6 +60,17 @@ export function siteStats(s,campus){
     ['总装本班下线',production+' 台'],['本班计划',plan+' 台'],['产线状态',lineStatus],
     ['待发车位',queued+' / '+spaces],['已接枪',charge+' / '+campus.charging.length],['已装载待发',loaded+' 台']
   ]
+  else if(index===6&&s.siteAngle===1&&s.selectedPlug!=null){
+    const n=s.selectedPlug,plug=connected.find(p=>p.n===n)
+    items=[
+      ['枪位',String(n+1).padStart(2,'0')+' 号 · '+(n<20?'A':'B')+' 排'],
+      ['状态',chargeStatus(plug).label],
+      ['车辆电量',plug?plug.pct.toFixed(1)+'%':'—'],
+      ['当前功率',chargeKW(plug)],
+      ['本轮已充',plug?plug.energy.toFixed(1)+' kWh':'—'],
+      ['预计剩余',plug?lossTime(Math.ceil(plug.remaining)):'—']
+    ]
+  }
   else if(index===6||index===9)items=[
     ['充电总功率',demand.toFixed(0)+' kW'],['正在充电',active+' / '+campus.charging.length+' 枪'],
     ['接枪车辆平均电量',soc==null?'—':soc.toFixed(1)+'%'],['光伏组件',modules+' 块'],['当前光伏输出',solar.toFixed(0)+' kW'],

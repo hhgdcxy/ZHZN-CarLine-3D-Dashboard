@@ -9,7 +9,7 @@ const AXLES=[-1.48,1.48]
 export const PACK_HOLES=Array.from({length:16},(_,j)=>[-1.018+(j%8)*.291,j<8?-.788:.788])
 export const LINES=[-6,7.5]
 const headers=['#f16832','#f0c222','#138be0','#ff6f31','#1e93d3','#ffca1c','#ef6728','#ffbe12']
-const precisionParts=new Set(['AGVBase','AGVTray','Skid','Hanger','Fence','Conveyor','Cabinet','Seats','Cockpit','Shield','Cooler','Pack','DriveF','DriveR','Shell','DoorL0','DoorR0','DoorL1','DoorR1','Glass','RobotBase','RobotLink','RobotFore','RobotTool','Wheel','RobotSocket'])
+const precisionParts=new Set(['ChargeLead','ChargeStand','Operator','Technician','Crate','Truck','Forklift','AGVBase','AGVTray','Skid','Hanger','Fence','Conveyor','Cabinet','Seats','Cockpit','Shield','Cooler','Pack','DriveF','DriveR','Shell','DoorL0','DoorR0','DoorL1','DoorR1','Glass','RobotBase','RobotLink','RobotFore','RobotTool','Wheel','RobotSocket'])
 function item(parent,asset,x=0,y=0,z=0,turn=0,paint=null){
   const o=new Group()
   o.name=asset||'Assembly'
@@ -81,7 +81,7 @@ function robot(parent,x,y,index,n){
   }
   return {root,pose,wrist,spindles,aim}
 }
-function vehicle(parent,paint){
+export function vehicle(parent,paint){
   const root=empty(parent)
   const bits={}
   const names=['Shell','DoorL0','DoorL1','DoorR0','DoorR1','Cockpit','Seats','Glass','Shield','Cooler','Pack','DriveF','DriveR']
@@ -91,7 +91,7 @@ function vehicle(parent,paint){
     const axle=empty(root,x,WHEEL.plane*side,WHEEL.center,side===1?0:PI)
     const w=item(axle,'Wheel')
     const bolts=pattern.map(([a,b])=>item(w,'HubBolt',a,WHEEL.seat,b))
-    const brake=item(root,'Brake',x,WHEEL.plane*side,WHEEL.center,side===1?0:PI)
+    const brake=item(root,side>0?'BrakeL':'Brake',x,WHEEL.plane*side,WHEEL.center,side===1?0:PI)
     const disc=item(brake,'Disc')
     wheels.push({axle,w,side,bolts,brake,disc})
   }

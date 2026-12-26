@@ -46,3 +46,18 @@ export const trackStart=6.9
 export const pvModulesPerTable=20
 export const slotInUse=(row,n)=>(row*7+n*3)%13>1
 export const chargeConnected=n=>![4,9,13,21,26,31,36].includes(n)
+
+// Model, dashboard, web camera and Blender 26 all refer to the same zero-based socket.
+export function chargingBay(n){
+  if(!Number.isInteger(n)||n<0||n>=chargingRows.length*20)throw RangeError('Unknown charging bay '+n)
+  return [106.11+(n%20)*3.2,chargingRows[Math.floor(n/20)]]
+}
+export function chargeShot(n){
+  const [x,y]=chargingBay(n)
+  if(!chargeConnected(n))return [[x,y+3.197,1.1],[x-1.074,y-.512,1.64]]
+  // At a shared shelter edge the preceding roof has its own support post.
+  // Move the eye forward into the gap without changing the point of interest.
+  const col=n%20
+  const eye=col>0&&col%5===0?[x-1.824,y+2.101,1.124]:[x-1.971,y+2.405,1.124]
+  return [[x-1.048,y+1.939,.658],eye]
+}

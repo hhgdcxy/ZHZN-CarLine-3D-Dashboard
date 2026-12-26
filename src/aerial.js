@@ -1,5 +1,6 @@
 import {SECTORS,sectorCode} from './campusPlan.js'
 import {clamp,pad,TAKT} from './simulation.js'
+import {chargeKW} from './charging.js'
 import {stamp,lossTime} from './telemetry.js'
 import {plantTotals,recentDepartures,sitePowerSeries} from './sitePanel.js'
 
@@ -152,7 +153,7 @@ function chargePanel(campus){
   function read(){
     const n=hovered??selected,p=charging.get(n)
     if(n!==null){
-      text('plugInfo',pad(n+1)+' 号枪 · '+(p?p.pct.toFixed(1)+'% · '+Math.round(p.power)+' kW · '+
+      text('plugInfo',pad(n+1)+' 号枪 · '+(p?p.pct.toFixed(1)+'% · '+chargeKW(p)+' · '+
         (p.remaining?'剩余 '+lossTime(Math.ceil(p.remaining)):'已达目标'):'空闲'))
     }else{
       text('plugInfo',next?'最先达标　'+pad(next.n+1)+' 号枪 · 剩余 '+lossTime(Math.ceil(next.remaining)):'暂无车辆充电')
@@ -180,7 +181,7 @@ function chargePanel(campus){
     }
     charging=new Map(stats.connected.map(p=>[p.n,p]))
     const {soc,active}=stats
-    text('plantConnected','接枪 '+charging.size+' / '+map.children.length+' ›')
+    text('plantConnected',selected===null?'接枪 '+charging.size+' / '+map.children.length+' ›':'定位 '+pad(selected+1)+' 号枪 ›')
     text('plantSOC',soc===null?'—':soc.toFixed(1)+'%')
     text('plugActive',active+' 台')
     text('plugDone',(charging.size-active)+' 台')
@@ -191,7 +192,7 @@ function chargePanel(campus){
       const n=+el.dataset.plug,p=charging.get(n)
       el.className=p?p.power>0?'charging':'charged':''
       el.style.setProperty('--soc',(p?.pct??0).toFixed(1)+'%')
-      el.setAttribute('aria-label',pad(n+1)+' 号枪，'+(p?p.pct.toFixed(1)+'%，'+Math.round(p.power)+' kW':'空闲'))
+      el.setAttribute('aria-label',pad(n+1)+' 号枪，'+(p?p.pct.toFixed(1)+'%，'+chargeKW(p):'空闲'))
       if(p?.power>0&&(!next||next.remaining>p.remaining))next=p
     }
     read()

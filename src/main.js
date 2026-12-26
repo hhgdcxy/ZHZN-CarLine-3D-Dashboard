@@ -1,3 +1,4 @@
+import {createInspection} from './studio.js'
 import {VISITS,transferStatus} from './flow.js'
 import {pickTrace,traceStrip} from './trace.js'
 import {SECTORS,PARK_TOUR,sectorCode,trackStart} from './campusPlan.js'
@@ -28,7 +29,7 @@ const defaults=()=>({historyFilter:emptyFilter(),t:108,speed:4,playing:true,scen
   split:false,show:[true,true,true,true],clean:false,explode:false,detail:'Pack',follow:false,
   hub:false,hubEnd:null,stops:[],torque:'pack',inspect:'',axis:null,tourTime:0,tourIndex:-1,chosen:false,hold:null})
 const state=defaults()
-let world,rig,engine,showAerial,scale=1,W,H,dirty=true,lastPaint=-1
+let world,rig,engine,inspection,showAerial,scale=1,W,H,dirty=true,lastPaint=-1
 let exp=0,levels=[0,0,0,0],lastUI=0,priorPlay=true,selectedPart='',last=0,dragging=false
 const buttons=arr=>arr.join('')
 const rows=[],nodes=[]
@@ -93,7 +94,7 @@ function size(){
   W=innerWidth/scale;H=innerHeight/scale
   toggle($('ui'),'compactNav',W<1950)
   Object.assign($('ui').style,{width:W+'px',height:H+'px',transform:'scale('+scale+')'})
-  rig?.resize();engine?.size()
+  rig?.resize();engine?.size();inspection?.resize()
   if(rig&&state.campus===0&&!state.manualBird)frameBird(0)
 }
 function closePop(){
@@ -130,7 +131,8 @@ function refresh(){
   $('plant').setAttribute('aria-label',outdoors?'可旋转缩放的新能源整车工厂 · '+SECTORS[s.campus].name:'可旋转缩放的双线纯电总装车间')
   const dataButton=document.querySelector('[data-act="board"]')
   text('siteToggle',outdoors?'返回总装':'厂区总览')
-  text('siteAngle',s.siteAngle?'区域全景':s.campus===0?'切换方向':s.campus===8?'计时门':'近景')
+  text('siteAngle',s.siteAngle?'区域全景':s.campus===0?'切换方向':s.campus===8?'计时门':
+    s.campus===6&&s.selectedPlug!==null?String(s.selectedPlug+1).padStart(2,'0')+' 号枪':'近景')
   const brand=$('brand').querySelector('b')
   const brandText=outdoors?'新能源整车工厂 ':'纯电总装车间 '
   if(brand.firstChild.nodeValue!==brandText)brand.firstChild.nodeValue=brandText
@@ -231,9 +233,6 @@ function updateStats(){
     html('siteInfo',s.trace?traceReading(s,line):aerial?aerialBar(stats,world.campus):siteBar(stats))
     if(aerial)showAerial(s,stats)
     else if(s.campus>0&&s.sitePanel)$('sitePanel').querySelector('.siteRows').innerHTML=siteRows(stats.items)
-    for(const c of stats.connected){
-      world.campus.charging[c.n].pedestal.userData.paint=c.power>0?'#2bf5ac':'#ffbd30'
-    }
   }
   if(s.board)showPanels(s,line,totals,rows,nodes)
 }
@@ -319,7 +318,7 @@ function area(index,angle=0,duration=1.45,keepTour=false){
   Object.assign(s,{campus:index,siteAngle:angle,guide:false,single:false,focus:false,
     view:'3d',roof:index===0,board:false,chase:false,follow:false})
   if(index===0)frameBird(duration)
-  else if(duration!==null)rig.campus(index,angle,'3d',duration)
+  else if(duration!==null)rig.campus(index,angle,'3d',duration,null,s.selectedPlug)
 }
 function setZone(index,duration){
   exitSite();clearMovement();leaveLayers()
@@ -371,6 +370,7 @@ function toggleExplode(){
 async function act(key){
   const s=state
   if(key!=='clean')notice('')
+  if(key==='studio'){inspection.open();return}
   if(s.trace&&!['play','clean','full','trace','endTrace'].includes(key))s.trace=null
   switch(key){
     case 'trace':s.trace?leaveTrace():startTrace();break
@@ -575,7 +575,8 @@ function interactions(){
         state.sitePanel=true
         if(+d.sector===4)state.selectedLine=state.shopLane
       }
-      area(+d.sector)
+      const locate=b.id==='plantConnected'&&state.selectedPlug!==null
+      area(+d.sector,locate?1:0)
     }
     if(d.zone!==undefined)setZone(+d.zone)
     if(d.st!==undefined)station(+d.st)
@@ -617,9 +618,11 @@ function interactions(){
   window.addEventListener('pointerup',()=>{if(dragging){dragging=false;refresh()}})
   window.addEventListener('pointercancel',()=>dragging=false)
   document.addEventListener('keydown',e=>{
+    if(inspection.active){inspection.key(e);return}
     if(e.target.id==='vinFind'&&e.code==='Escape'&&e.target.value)return
     if((e.target.matches('input,select')&&!['Space','Escape'].includes(e.code))||e.ctrlKey||e.metaKey||e.altKey)return
     if(e.code==='Space'){e.preventDefault();act('play')}
+    if(e.code==='KeyI'&&!e.repeat){closePop();act('studio');return}
     if(e.code==='KeyF')act('full')
     if(e.code==='KeyH')act('clean')
     if(e.key==='Escape'){
@@ -640,7 +643,7 @@ function interactions(){
   const canvas=$('plant')
   canvas.addEventListener('pointerdown',e=>{closePop();start=[e.clientX,e.clientY]})
   canvas.addEventListener('pointerup',e=>{
-    if(!start||e.button!==0||state.clean||state.layers||state.single||state.hub||Math.hypot(e.clientX-start[0],e.clientY-start[1])>5)return
+    if(inspection.active||!start||e.button!==0||state.clean||state.layers||state.single||state.hub||Math.hypot(e.clientX-start[0],e.clientY-start[1])>5)return
     if(state.campus>=0){
       const sector=rig.pickCampus(e.clientX,e.clientY)
       if(sector&&sector!==state.campus){area(sector);refresh()}
@@ -649,11 +652,11 @@ function interactions(){
     const hit=rig.pick(e.clientX,e.clientY)
     if(hit){
       clearTimeout(clickTimer)
-      clickTimer=setTimeout(()=>{if(!state.single){station(hit.i,hit.l);refresh()}},188)
+      clickTimer=setTimeout(()=>{if(!inspection.active&&!state.single){station(hit.i,hit.l);refresh()}},188)
     }
   })
   canvas.addEventListener('dblclick',e=>{
-    if(state.campus>=0||state.clean||state.layers||state.single||state.hub)return
+    if(inspection.active||state.campus>=0||state.clean||state.layers||state.single||state.hub)return
     clearTimeout(clickTimer)
     const hit=rig.pick(e.clientX,e.clientY)
     if(hit){
@@ -735,6 +738,7 @@ const tour=[['zone',0],['zone',1],['st',0],['st',1],['st',2],['st',3],['st',4],[
 function animate(now){
   const dt=last?Math.min(.24,(now-last)/1000):0
   last=now
+  if(inspection.active){inspection.draw(dt);requestAnimationFrame(animate);return}
   const s=state
   if(s.playing&&!dragging)s.t+=dt*s.speed
   if(s.trace&&s.playing&&s.t>=s.trace.end){s.playing=false;s.t=s.trace.end;refresh()}
@@ -818,9 +822,13 @@ async function start(){
   rig=createRig($('plant'),manual)
   rig.orbit.addEventListener('change',()=>{dirty=true})
   engine=createRenderer($('plant'),world,assets)
+  inspection=createInspection({renderer:engine.renderer,assets,rig,invalidate:()=>{dirty=true;last=0}})
   interactions()
   if(location.hash==='#campus')area(0,0,0)
+  if(location.hash==='#studio')inspection.open()
   window.addEventListener('hashchange',()=>{
+    if(location.hash==='#studio'){inspection.open();return}
+    if(inspection.active)inspection.close()
     if(location.hash==='#campus'){state.aerialBoard=true;state.clean=false;area(0);refresh()}
     else if(!location.hash&&state.campus>=0){setZone(0);refresh()}
   })

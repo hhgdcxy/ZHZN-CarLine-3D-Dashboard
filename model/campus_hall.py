@@ -15,8 +15,17 @@ def entrance(x,y,w=6,h=4.793,open_gate=False):
         for i in range(2):box((x,y-.174,h-.166-i*.351),(w,.187,.326),'zinc')
     box((x,y-1.122,h+.817),(w+1.063,2.256,.199),'iron')
     box((x,y-2.26,h+.833),(w+1.123,.119,.226),'paint')
-    for k in (-1,1):beam((x+k*w*.458,y-.251,h+.128),(x+k*w*.458,y-1.89,h+.725),.101,.09,'satin')
+    for k in (-1,1):
+        beam((x+k*w*.458,y-.251,h+.128),(x+k*w*.458,y-1.89,h+.725),.101,.09,'satin')
+        # Suspended canopy stays, loading lights and a dock bumper either side of the shutter.
+        beam((x+k*w*.376,y-.043,h+1.922),(x+k*w*.376,y-2.133,h+.908),.061,.061,'satin')
+        box((x+k*w*.228,y-1.902,h+.691),(w*.307,.112,.079),'ice')
+        box((x+k*(w*.5+.176),y-.359,.693),(.228,.172,1.064),'tread')
     box((x-w*.34,y-.37,h+.299),(w*.194,.05,.15),'green' if open_gate else 'ruby')
+    q=x+w*.5+.176
+    box((q,y-.357,2.193),(.259,.192,.619),'graphite')
+    for k,m in enumerate(('green' if open_gate else 'seal','seal' if open_gate else 'ruby')):
+        rod((q,y-.449,2.06+k*.256),(q,y-.493,2.06+k*.256),.083,m,8)
 
 def curtain(x,y,z,w,h,side=-1):
     box((x,y,z),(w,.29,h),'spandrel')
@@ -27,6 +36,62 @@ def curtain(x,y,z,w,h,side=-1):
     n=max(2,round(w/2.4))
     for j in range(n+1):
         box((x+w*(j/n-.5),y+side*.238,z),(.126,.246,h),'zinc')
+
+def northlight(x,y,z,w):
+    # A pitched monitor roof on a raised curb. Keep the two cap flashings proud of the glass.
+    box((x,y,z+.156),(w,2.958,.359),'iron')
+    box((x,y,z+.45),(w-.236,2.772,.279),'mullion')
+    n=round(w/2.55)
+    for s in (-1,1):
+        r=Matrix.Rotation(-s*.352,3,'X')
+        box((x,y+s*.712,z+.781),(w-.148,1.53,.091),'spandrel',rot=r)
+        for j in range(n+1):
+            box((x+(j/n-.5)*(w-.154),y+s*.729,z+.852),(.108,1.57,.089),'enamel',rot=r)
+        box((x,y+s*1.442,z+.518),(w,.111,.168),'zinc')
+        # The end gable closes the otherwise open cavity below the two pitched panels.
+        face([vertex((x+s*(w*.5-.064),y+t,z+h)) for t,h in ((-1.415,.557),(1.415,.557),(0,1.076))],'facade',rev=s<0)
+    box((x,y,z+1.086),(w,.184,.126),'enamel')
+
+def roof_access(x,y,z):
+    # Access bulkhead with a service door, weather louvre, walkway and parapet guard.
+    box((x,y,z+.143),(4.386,4.856,.358),'iron')
+    box((x,y,z+1.387),(4.179,4.622,2.568),'facade')
+    box((x,y,z+2.701),(4.457,4.928,.222),'iron')
+    box((x,y,z+2.813),(4.21,4.717,.047),'zinc')
+    box((x-.997,y-2.333,z+1.314),(1.251,.09,2.184),'graphite')
+    box((x-.997,y-2.391,z+1.316),(1.086,.071,2.065),'paint')
+    box((x-.624,y-2.453,z+1.277),(.171,.076,.063),'chrome')
+    box((x-.997,y-2.511,z+2.449),(.622,.247,.08),'ice')
+    box((x+.957,y-2.341,z+1.788),(1.459,.117,1.116),'graphite')
+    for j in range(6):
+        box((x+.957,y-2.427,z+1.341+j*.18),(1.37,.139,.08),'zinc')
+    box((x,y-3.004,z+.112),(4.341,1.176,.166),'fog')
+    handrail(x+2.087,y-3.004,z+.196,1.175,1)
+    handrail(x+.832,y-3.554,z+.196,2.51)
+
+def air_handler(x,y):
+    # Rooftop air handling equipment, with two insulated ducts ending in raised roof penetrations.
+    box((x,y,14.547),(8.963,2.688,.251),'iron')
+    box((x,y,15.53),(8.618,2.512,1.742),'facade')
+    box((x,y,16.446),(8.858,2.677,.092),'zinc')
+    box((x,y-1.276,16.195),(8.624,.073,.154),'paint')
+    for k in range(7):
+        q=x-4.23+k*1.41
+        box((q,y-1.287,15.506),(.072,.083,1.722),'satin')
+        box((q,y,16.516),(.077,2.649,.052),'enamel')
+        if 0<k<5:box((q+.154,y-1.309,15.411),(.056,.074,.264),'iron')
+    for s in (-1,1):
+        q=x+s*3.521
+        box((q,y-1.295,15.438),(1.177,.101,1.119),'iron')
+        for j in range(5):box((q,y-1.377,14.965+j*.227),(1.116,.104,.089),'satin')
+        q=x+s*8.089
+        box((q,y,14.589),(1.902,1.748,.416),'iron')
+        box((q,y,14.739),(1.614,1.442,.491),'zinc')
+        box((x+s*6.051,y,15.385),(3.611,1.433,.822),'zinc')
+        # 45-degree mitred sheet metal bend and compression bands.
+        prism([(q+s*u,15.388+h) for u,h in ((-.241,-.411),(.801,-.411),(.801,-.142),(.207,.41),(-.241,.41))][::s],1.432,y,'zinc')
+        for dx in (4.613,6.263,7.849):box((x+s*dx,y,15.39),(.089,1.491,.913),'satin')
+        box((x+s*6.263,y,14.722),(.161,1.273,.644),'iron')
 
 # Interior shell and grid on either side of the process conveyor.
 box((0,0,-.202),(88.436,54.532,.4),'concrete')
@@ -77,7 +142,19 @@ for x in (-43.932,43.932):
         box((x+side*.135,y,5.593),(.257,6.57,.395),'paint')
     box((x+side*.155,0,8.425),(.12,54.1,2.021),'spandrel')
     box((x+side*.157,0,10.366),(.143,54.11,.521),'paint')
-    for i in range(15):box((x+side*.23,(i-7)*3.825,6.482),(.194,.147,12.964),'enamel')
+    for i in range(15):
+        y=(i-7)*3.825
+        # Stop the exterior mullions at the lintel where the conveyor crosses the wall.
+        z0=5.79 if abs(abs(y)-8)<3.34 else 0
+        box((x+side*.23,y,6.482+z0/2),(.194,.147,12.964-z0),'enamel')
+    for y in (-21.04,-9.56,9.56,21.04):
+        box((x+side*.168,y,11.81),(.142,3.172,1.371),'iron')
+        for j in range(6):
+            box((x+side*.275,y,11.273+j*.219),(.186,3.116,.086),'zinc')
+    for y in (-25.34,25.34):
+        rod((x+side*.362,y,.221),(x+side*.362,y,13.542),.14,'zinc',8)
+        for j in range(4):
+            box((x+side*.229,y,.517+j*4.238),(.531,.353,.128),'iron')
 for x,w in ((-23.5,41),(23.5,41)):box((x,-26.909,2.48),(w,.276,4.962),'enamel')
 box((0,-26.909,9.075),(88,.269,8.235),'enamel')
 box((0,-27.014,12.99),(88.332,.321,.369),'paint')
@@ -114,28 +191,60 @@ for y in (-27.12,27.12):box((0,y,13.647),(88.816,.431,.651),'enamel')
 for i in range(83):box((i*1.06-43.46,0,13.442),(.052,53.881,.109),'facade')
 for y in (-17.9,0,17.9):
     for x in (-31.88,-10.63,10.63,31.88):
-        box((x,y,13.62),(19.317,2.958,.38),'iron')
-        box((x,y,13.862),(18.942,2.677,.18),'mullion')
-        for j in range(8):box((x+(j-3.5)*2.63,y,13.98),(.139,2.867,.117),'enamel')
+        northlight(x,y,13.469,19.317)
+for s in (-1,1):
+    # Paired supply/return manifolds sit between the fan banks and the parapet.
+    for i,m in enumerate(('blue','zinc')):
+        y=s*(25.528+i*.488)
+        rod((-37.843,y,14.034),(37.843,y,14.034),.147,m,8)
+        for x in (-33,-17,0,17,33):
+            q=x+(i-.5)*1.535
+            # Outer-tube takeoffs dive under the nearer header.
+            z=14.034-i*.326
+            rod((q,s*24.906,z),(q,y,z),.099,m,8)
+            if i:rod((q,y,z),(q,y,14.041),.111,m,8)
+            rod((q,s*25.123,z),(q,s*25.205,z),.157,'iron',8)
+        for q in (-37.843,37.843):
+            rod((q,y,13.46),(q,y,14.052),.154,m,8)
+    for j in range(11):
+        box(((j-5)*7.494,s*25.776,13.676),(.213,1.086,.462),'iron')
+    # Paver strips provide access to the equipment and the array edges.
+    for u in (-1,1):
+        box((u*42.92,s*13.386,13.51),(1.329,25.942,.073),'epoxy')
+        dash((u*43.462,s*.429),(u*43.462,s*26.408),13.561,.089,'safety',2.583)
+    box((0,s*20.139,13.511),(84.611,.936,.076),'epoxy')
+roof_access(-25,23.035,13.49)
 group('ShopCover')
 
 # PV modules, silver frames and bus bars. Each instance is 15.6 m by 5.22 m.
 tilt=Matrix.Rotation(.133,3,'X')
+for s in (-1,1):
+    # Spread the rack loads to the roof or the canopy beams beneath the mounting datum.
+    box((0,s*2.144,-.039),(15.219,.253,.139),'satin')
 for x in (-7.38,-3.69,0,3.69,7.38):
     for s in (-1,1):
-        box((x,s*2.144,.458+s*.271),(.143,.183,.861+s*.542),'iron')
+        # Stop at the underside of the inclined support beam, below the silicon surface.
+        h=.439+s*.292
+        box((x,s*2.144,h*.5+.028),(.143,.183,h),'iron')
     beam((x,-2.544,.166),(x,2.544,.862),.124,.179,'aluminium')
 box((0,0,.606),(15.63,5.214,.17),'zinc',rot=tilt)
+def pv_line(x,y,w,h,z,m):
+    # Cell printing sits on the inclined glass. One quad per stripe keeps all 124 tables affordable.
+    face([vertex(Vector((0,0,.71))+tilt@Vector((x+u*w*.5,y+v*h*.5,z)))
+          for u,v in ((-1,-1),(1,-1),(1,1),(-1,1))],m)
 for i in range(10):
     for j in range(2):
-        x=(i-4.5)*1.553;y=(j-.5)*2.585
-        box((x,y,.71+y*.134),(1.49,2.512,.063),'panel' if (i+j)%7 else 'solar',rot=tilt)
-        for k in (-1,1):
-            box((x+.258*k,y,.749+y*.134),(.017,2.492,.015),'mullion',rot=tilt)
-for k in range(1,8):
-    if k==4:continue
-    y=(k-4)*.646
-    box((0,y,.749+y*.134),(15.434,.017,.015),'spandrel',rot=tilt)
+        x=(i-4.5)*1.553;y=(j-.5)*2.594
+        box(Vector((0,0,.71))+tilt@Vector((x,y,0)),(1.49,2.516,.063),'panel' if (i+j)%7 else 'solar',rot=tilt)
+    # One longitudinal line covers both modules; horizontal cell rows use one strip per table.
+    for k in range(-2,3):
+        pv_line(x+.248*k,0,.015,5.107,.036,'mullion' if abs(k)==1 else 'spandrel')
+for j in (-1,1):
+    for k in range(-3,4):
+        pv_line(0,j*1.297+.314*k,15.484,.014,.035,'spandrel')
+for s in (-1,1):
+    box((s*7.793,0,.687),(.081,5.217,.184),'aluminium',rot=tilt)
+    beam((s*3.69,2.117,.774),(s*7.38,2.117,.146),.082,.091,'satin')
 group('PVTable')
 for side in (-1,1):
     box((0,side*1.563,.235),(7.79,.213,.472),'iron')
@@ -190,7 +299,7 @@ box((0,-40.311,5.715),(55.11,3.187,11.435),'midnight',.358)
 curtain(0,-42.098,5.692,53.17,10.448)
 for i in range(23):
     x=(i-11)*2.324
-    if abs(x)>5.3:box((x,-42.659,5.778),(.236,1.141,10.742),'enamel')
+    if abs(x)>5.3:box((x,-42.659,4.632),(.236,1.141,8.449),'enamel')
 box((0,-42.133,3.393),(16.821,5.331,.373),'iron')
 box((0,-44.819,3.529),(16.917,.175,.309),'paint')
 for i in range(5):
@@ -208,5 +317,33 @@ for i in range(6):
     beam((x,-43.211,9.709),(x+1.494,-43.211,13.247),.461,.473,'paint')
 for y in (-38.615,38.615):box((0,y,14.396),(172.592,.348,.937),'enamel')
 for x in (-86.061,86.061):box((x,0,14.394),(.331,77.637,.934),'enamel')
+# Pair the visitor canopy with blade sunshades between its projecting mullions.
+for s in (-1,1):
+    for i in range(3):
+        box((s*17.419,-42.808,6.618+i*.65),(18.861,.669,.092),'zinc',rot=Matrix.Rotation(.22,3,'X'))
+    for i in (8.18,17.456,26.326):
+        box((s*i,-43.122,7.304),(.119,.097,1.688),'iron')
+    for x in (32.361,49.363,65.238,78.411):
+        rod((s*x,-39.746,.181),(s*x,-39.746,14.343),.178,'zinc',8)
+        box((s*x,-39.344,14.267),(.419,.91,.403),'zinc')
+        for j in range(5):box((s*x,-39.48,.447+j*3.328),(.431,.832,.135),'iron')
+
+# Alternate glazed monitors and air handlers in the service bays between the PV and twin fans.
+for j in range(5):
+    y=(j-2)*17.18
+    for i in range(-2,3):
+        x=i*28
+        if (i+j)%2:air_handler(x,y)
+        else:northlight(x,y,14.399,19.121)
+    for s in (-1,1):
+        # Keep the fan intakes and glazed strips clear of the maintenance walkway.
+        box((0,y+s*2.542,14.451),(168.624,1.051,.053),'fog')
+        box((0,y+s*3.012,14.487),(168.623,.075,.024),'marking')
+        for i in range(33):pad((i-16)*5.129,y+s*2.542,14.489,.047,.974,'satin')
+for s in (-1,1):
+    roof_access(s*81.242,-25.782,14.422)
+    roof_access(s*81.242,25.782,14.422)
+    box((s*84.4,0,14.452),(1.062,74.323,.054),'epoxy')
+    handrail(s*85.079,0,14.436,72.944,1)
 group('AssemblyFront')
 export_parts('campus_hall')

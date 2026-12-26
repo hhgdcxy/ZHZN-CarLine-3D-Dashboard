@@ -104,7 +104,9 @@ for x in (-1.974,0,1.974):
     box((x,0,.028),(.134,.105,.055),'dark')
 for z in (.55,1.034):box((0,0,z),(4.009,.045,.043),'yellow')
 group('Rail')
-box((0,0,.063),(2.165,1.557,.119),'timber')
+# Three skid runners and a slatted deck keep the returnable bins on the floor.
+for x in (-.932,0,.932):box((x,0,.044),(.231,1.557,.088),'timber')
+for k in range(7):box((0,-.682+.227*k,.106),(2.165,.19,.036),'timber')
 for s in (-1,1):
     box((0,s*.64,.677),(2.116,.088,1.107),'blue')
     box((0,s*.64,1.247),(2.136,.134,.065),'satin')
@@ -113,6 +115,22 @@ for j in range(4):
     box((x,0,.713),(.476,1.223,1.086),'cobalt')
     box((x,0,1.27),(.433,1.078,.047),'cell')
 group('Crate')
+for s in (-1,1):
+    for x in (-1.016,1.016,-.503,0,.503):
+        box((x,s*.693,.702),(.042,.038,1.089),'blue')
+    for j in range(4):
+        x=-.803+j*.531
+        for u in (-1,1):
+            box((x+.182*u,s*.689,.682),(.026,.027,.975),'cobalt')
+        box((x,s*.699,1.016),(.218,.013,.103),'white')
+        for k in range(7):
+            box((x-.081+.024*k,s*.707,1.017),(.006+k%3*.003,.005,.07),'graphite')
+        box((x,s*.674,1.298),(.106,.093,.042),'yellow')
+        for u in (-1,1):box((x+u*.186,.052*s,1.296),(.016,.801,.011),'blue')
+    for y in (-.64,.64):
+        box((s*1.06,y,.688),(.053,.092,1.125),'iron')
+    for z in (.198,.684,1.202):box((1.071*s,0,z),(.041,1.374,.048),'blue')
+group('D_Crate')
 # Overhead power busway, door return chain, and cross-bay roller transfers
 for y in (-6,7.5):
     for s in (-1,1):

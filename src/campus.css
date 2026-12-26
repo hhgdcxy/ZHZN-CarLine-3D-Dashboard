@@ -38,13 +38,18 @@
 #siteChase.on{font-weight:600}
 
 /* The title is anchored to the screen centre, independent of the widths on either side. */
-.displayTitle{top:0;height:61px}
+/* Keep the title on the screen centreline, with space on both sides for
+   the longer of the two tool groups at every dashboard zoom level. */
+.displayTitle{top:0;height:61px;width:min(623px,100% - 1368px)}
+.compactNav .displayTitle{width:min(623px,100% - 1060px)}
+.compactNav .displayTitle h1{font-size:25px;letter-spacing:2.5px}
 .displayTitle h1{margin-top:1px;line-height:38px}
 .summaryKpis{top:68px}
 #tools .toolStart,#tools .toolEnd{display:contents}
 .has-board #tools{left:0;right:0;top:0;display:block;height:54px;padding:0;border:0;background:none;box-shadow:none;backdrop-filter:none;pointer-events:none}
 .has-board #tools .toolStart,.has-board #tools .toolEnd{position:absolute;display:flex;align-items:center;height:54px;gap:3px;padding:6px;top:0;pointer-events:auto}
 .has-board #tools .toolStart{left:279px}
+.has-board #tools .toolStart button{padding-inline:6px}
 .has-board #tools .toolEnd{right:0}
 .has-board #tools button{padding:0 10px;font-size:15px}
 .has-board #tools .switch{gap:7px;padding:0 9px}
@@ -58,6 +63,7 @@
 .has-board.compactNav .brand b{font-size:18px}
 .has-board.compactNav .brand small{display:none}
 .has-board.compactNav #tools .toolStart{left:210px}
+.has-board.compactNav #tools .toolStart button{padding-inline:5px}
 .has-board.compactNav #tools .switch:before{display:none}
 .has-board.compactNav #tools button{padding:0 8px;font-size:14px}
 .has-board.compactNav #tools .switch.on{color:#18232a;background:#ffcf25}

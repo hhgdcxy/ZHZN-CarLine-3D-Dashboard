@@ -36,6 +36,15 @@ def rivet_ring(c,d,r,n,rad=.013):
         bolt(v+r*(x*cos(a)+y*sin(a)),w,rad)
 def collar(c,d,w,outer,inner,m,n=24):
     lathe(c,d,[(-w*.5,inner),(-w*.5,outer*.963),(-w*.267,outer),(w*.267,outer),(w*.5,outer*.963),(w*.5,inner),(-w*.5,inner)],m,n,False,False)
+def turned(c,d,w,outer,inner,m='nickel',n=40):
+    # Separate the two end faces from the curved outer skin so the cylindrical
+    # highlights run radially instead of producing a faceted hex-nut appearance.
+    b=min(.21*w,(outer-inner)*.34)
+    half=w/2
+    lathe(c,d,[(-half,outer-b),(-half+b*.29,outer-b*.29),(-half+b,outer),
+               (half-b,outer),(half-b*.29,outer-b*.29),(half,outer-b)],m,n,True,False)
+    lathe(c,d,[(-half,inner),(-half,outer-b)],m,n,False,False)
+    lathe(c,d,[(half,outer-b),(half,inner)],m,n,False,False)
 def ribbed(ps,r,m='graphite',bands='iron'):
     pipe(ps,r,m,9)
     for i in range(1,len(ps)-1):

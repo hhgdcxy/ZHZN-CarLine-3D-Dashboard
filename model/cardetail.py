@@ -14,10 +14,6 @@ for side in (-1,1):
     pipe([(x,side*(roofW(x)+.009),glass_edge(x)-.011) for x in series(-1.976,1.345,36)],.016,'rubber')
     pipe([(x,side*(roofW(x)+.021),top(x)-.036) for x in series(-1.925,1.312,32)],.008,'nickel')
     for sign in (-1,1):
-        xs=series(1.073 if sign>0 else 1.941,2.448,18)
-        # Close the panel seam between the quarter panel and the bonnet.
-        us=[x*sign for x in xs if sign<0 or x>=1.28]
-        surf([[(x,side*(width(x)-.085),belt(x)+.024),(x,side*(width(x)-.057),belt(x)+.012)] for x in us],'paint',False,False,True,side*sign<0)
         xs=series(1.291 if sign>0 else 1.96,2.453,20)
         pipe([(x*sign,(width(x*sign)-.071)*side*.928,skin_level(sign*x,.928)+.002) for x in xs],.004,'gasket')
         a=sign*1.48
@@ -33,68 +29,116 @@ for side in (-1,1):
         pipe(dooredge(sign*1.069,side),.006,'shadow')
         box((sign*1.044,side*.891,.64),(.037,.074,.589),'gasket',.016)
         for z in (.423,.753):
-            box((sign*1.036,side*.915,z),(.079,.03,.075),'titanium',.009,1)
-            rod((sign*1.016,side*.932,z-.043),(sign*1.016,side*.932,z+.043),.012,'nickel',10)
+            box((sign*1.036,side*.904,z),(.079,.03,.075),'titanium',.009,1)
+            rod((sign*1.016,side*.919,z-.043),(sign*1.016,side*.932,z+.043),.012,'nickel',10)
             for d in (-1,1):bolt((sign*1.055,side*.932,z+.024*d),(0,side,0),.005)
     box((-.12,side*.888,.873),(.078,.024,.128),'gasket',.009)
     box((-.12,side*.904,.728),(.031,.014,.045),'satin',.005)
+    # Belt guide, webbing and tongue on the inboard B pillar.
+    beam((-.139,side*.67,1.401),(-.115,side*.816,.955),.042,.005,'gasket')
+    box((-.134,side*.677,1.393),(.062,.026,.037),'carbon',.009,1)
+    box((-.118,side*.811,.642),(.043,.01,.651),'carbon')
+    box((-.113,side*.8,.822),(.067,.022,.041),'titanium',.009,1)
     box((0,side*.949,.185),(2.138,.019,.04),'carbon',.012)
     box((-.014,side*.961,.194),(2.066,.008,.008),'aluminium')
     for x in (-.569,.479):
         box((x,side*.883,.312),(.772,.042,.011),'nickel',.005)
         for j in range(4):
             box((x-.12+.074*j,side*.882,.318),(.034,.027,.002),'iron')
-    # Wiper recess and hidden hinge.
+    # Roof flange visible with the doors removed.
     pipe([(x,side*(roofW(x)-.011),top(x)-.082) for x in series(-.963,1.29,21)],.012,'rubber')
-    pipe(ripple(series(1.94,2.436,15),side,-.001,-.072),.013,'graphite')
-    # Individually lensed matrix headlight segments running round the corner.
-    for j in range(10):
-        x=1.976+.044*j
-        u=.019
-        beam((x-u,side*(width(x-u)+.007),belt(x-u)-.067),(x+u,side*(width(x+u)+.007),belt(x+u)-.067),.008,.015,'lens' if j<4 else 'led')
-    for j in range(9):
-        x=-2.425+j*.044
-        beam((x-.016,side*(width(x-.016)+.003),belt(x-.016)-.097),(x+.016,side*(width(x+.016)+.003),belt(x+.016)-.097),.009,.025,'ruby')
+    # Individually lensed corner pixels follow both the belt line and its return.
+    for sign in (-1,1):
+        for j in range(10):
+            u=2.047+j*.041
+            pts=[]
+            for x in (u-.016,u+.016):
+                xx,yy,zz=mark(sign,side,sign*x)
+                pts.append((xx,yy+side*.017,zz-.013))
+            beam(*pts,.008,.013,'lens' if sign>0 else 'ruby')
     # Recessed side camera under the body shoulder.
     box((1.19,side*(width(1.19)+.005),.816),(.116,.014,.028),'carbon',.01,1)
     rod((1.165,side*(width(1.19)+.011),.816),(1.165,side*(width(1.19)+.018),.816),.011,'lens',14)
-    # Front bumper outboard blades, recessed optical modules and rear reflectors.
-    box((2.411,side*.666,.424),(.031,.171,.208),'carbon',.036,0)
-    for k in range(3):
-        box((2.427,side*.656,.371+.047*k),(.016,.134,.022),'titanium',.008,0)
-    rod((2.422,side*.651,.492),(2.443,side*.651,.492),.031,'gasket',14)
-    rod((2.444,side*.651,.492),(2.448,side*.651,.492),.019,'lens',14)
-    box((-2.412,side*.624,.294),(.023,.167,.036),'ruby',.014,0)
-    pipe([(2.06,side*.842,.18),(2.282,side*.786,.179),(2.434,side*.724,.173),(2.466,side*.527,.167)],.018,'carbon')
-    pipe([(-2.06,side*.832,.18),(-2.278,side*.794,.169),(-2.439,side*.694,.165)],.021,'carbon')
-    for x in (2.453,-2.454):
-        for y in (.342,.522):
-            xx=x+(.009-.061*(y/.684)**2)*(1 if x>0 else -1)
-            rod((xx,side*y,.527),(xx+(.006 if x>0 else -.006),side*y,.527),.014,'gasket',14)
-    # Trailing door jamb and latch.
     beam((-.135,side*.847,1.014),(-.151,side*.686,1.472),.038,.061,'graphite')
+    for sign in (-1,1):
+        # Lower aero blade sweeps from bumper into the sill.
+        ys=series(2.456,1.898,16)
+        surf([[(sign*x,side*(width(sign*x)-.055),.197),
+               (sign*x,side*(width(sign*x)-.028),.167),
+               (sign*x,side*(width(sign*x)-.039),.15),
+               (sign*x,side*(width(sign*x)-.197),.142)] for x in ys],
+             'carbon',False,False,True,side*sign>0)
+        for y in (.307,.478):
+            p=Vector(fascia(sign,side*y,.485 if sign>0 else .445,.003))
+            d=Vector((sign,side*y**3,0)).normalized()
+            rod(p,p+d*.004,.014,'gasket',16)
+            rod(p+d*.004,p+d*.005,.011,'paint',16)
+    # Curved air curtains in the front fascia, recessed three-projector pods.
+    v=side
+    path=[(.525,.258),(.575,.238),(.619,.256),(.643,.394),(.648,.515),
+          (.627,.546),(.472,.55),(.454,.51),(.491,.412)]
+    outlines=[]
+    for depth,f in ((.002,1),(.009,.979),(.01,.874),(.006,.839)):
+        outlines.append([fascia(1,v*(.557+(y-.557)*f),.4+(z-.4)*f,depth) for y,z in path])
+    surf(outlines,'titanium',True,False,True,v<0)
+    surf([outlines[-1],[fascia(1,v*.557+(p[1]-v*.557)*.9,.406+(p[2]-.406)*.931,.004) for p in outlines[-1]]],
+         'black',True,True,False,v<0)
+    for dz in (0,.038,.076):
+        pts=[fascia(1,v*y,.289+dz+.021*(y-.534)/.073,.012) for y in (.536,.572,.606)]
+        pipe(pts,.006,'titanium',6)
+    for j in range(3):
+        y=side*(.493+.052*j)
+        p=Vector(fascia(1,y,.493+.006*j,.01))
+        d=Vector((1,.11*side,0))
+        lathe(p,d,[(-.002,.026),(.005,.025),(.006,.021),(.001,.019)],
+              'nickel',20,True,False)
+        lathe(p,d,[(0,.019),(.004,.018),(.007,.015),(.009,.009),(.01,.003)],'lens',20)
+        rod(p+d*.01,p+d*.011,.006,'ice',12)
+    # Thin lens filaments and the rear light blade, each segment optically separate.
+    for j in range(16):
+        y=.167+j*.031
+        band(-1,series(v*(y-.011),v*(y+.011),2),lambda t:(lamp_level(-1,t)-.016,.005+.014*(t/.64)**2),'ruby',.0077)
+        if j>6:
+            band(1,series(v*(y-.012),v*(y+.012),2),lambda t:(lamp_level(1,t)-.014,.0065),'lens',.008)
+    band(-1,series(v*.426,v*.606,13),lambda y:(.316+.028*(y/.61)**4,.011),'ruby',.013)
+    for x in (.199,.339,.479):
+        # Rear diffuser strakes taper below the lower bumper.
+        prism([(-2.516,.173),(-2.502,.119),(-2.388,.134),(-2.298,.164)],.015,v*x,'carbon')
+# Bonnet return / trunk seams, plate hardware and unbranded model code.
 for sign in (-1,1):
-    x=sign*2.454
-    ks=series(-1,1,28)
-    surf([[(2.451*sign,(width(x)-.071)*k,skin_level(x,k)-.003),((2.445-.057*k*k)*sign,.684*k,belt(x)+.022-.008*k*k),((2.435-.061*k*k)*sign,.684*k,belt(x)-.013)] for k in ks],'paint',False,False,True,sign<0)
-    pipe([((2.462-.057*k*k)*sign,.674*k,belt(x)-.005-.006*k*k) for k in ks],.005,'gasket')
-    for j in range(25):
-        y=(j-12)*.041
-        box((sign*2.478,y,.347),(.012,.007,.142),'graphite')
-    box((sign*2.473,0,.224),(.024,1.087,.012),'titanium')
-    for y in (-.216,.216):
-        bolt((sign*2.505,y,.448),(sign,0,0),.006)
-    # Body-coloured shoulders of the bumper.
-    for side in (-1,1):
-        xx=series(2.318,2.46,9)
-        surf([[(u*sign,side*(width(u*sign)-.039),.197),(sign*(2.427-.031*(2.46-u)/.14),side*(.67+.065*(2.46-u)/.14),.213),(sign*(2.447-.031*(2.46-u)/.14),side*.594,.219)] for u in xx],'carbon',False,False,True,side*sign<0)
-    for k in (-.497,-.24,.24,.497):
-        box((sign*2.379,k,.151),(.172,.013,.06),'carbon',.006)
+    pipe([fascia(sign,y,belt(sign*2.46)-.002,.002) for y in series(-.624,.624,42)],.0035,'gasket')
+    z=.412 if sign>0 else .502
+    for y in (-.201,.201):
+        bolt((sign*2.554,y,z+.033),(sign,0,0),.005)
+    lettering('EV   04',lambda u,v,t:(sign*(2.554+t),sign*u,z+v),.24,.059,'aluminium',.0015)
+# Lower active grille and chamfered leading edge.
+for j in range(-15,16):
+    y=j*.033
+    h=.058*(1-.416*(y/.51)**6)
+    a=.307-.012*(y/.53)**2
+    beam(fascia(1,y,a-h,.009),fascia(1,y+.006,a+h,.009),.005,.007,'iron')
+for z in (.259,.287,.315,.343,.38):
+    w=.412 if z<.27 or z>.34 else .512
+    pipe([fascia(1,y,z-.011*(y/.532)**2,.008) for y in series(-w,w,28)],.0034,'iron',5)
+pipe([fascia(1,y,.229-.006*(y/.538)**2,.009) for y in series(-.532,.532,36)],.005,'nickel',6)
+# Polished marque and camera in the nose. Stamped tailgate, spoiler and stop lamp.
+for s in (-1,1):
+    beam(fascia(1,.033*s,.565,.005),fascia(1,0,.519,.005),.007,.009,'aluminium')
+rod(fascia(1,0,.566,.003),fascia(1,0,.566,.008),.011,'gasket',16)
+rod(fascia(1,0,.566,.008),fascia(1,0,.566,.01),.006,'lens',14)
+lettering('E  V     0  4',lambda u,v,t:fascia(-1,-u,.692+v,.003+t),.456,.045,'nickel',.002)
+surf([[(-2.288+.043*k*k,k*.702,.981-.034*k*k),
+       (-2.414+.052*k*k,k*.711,.979-.022*k*k),
+       (-2.516+.069*k*k,k*.692,.986-.027*k*k),
+       (-2.508+.065*k*k,k*.691,.969-.027*k*k),
+       (-2.34+.035*k*k,k*.672,.924-.019*k*k)] for k in series(-1,1,28)],'paint',True,True,True)
+pipe([(-2.509+.066*k*k,k*.689,.969-.026*k*k) for k in series(-.517,.517,18)],.005,'ruby')
 # Charge-port recess with a segment in the body colour.
 for side in (-1,):
     p=rect(.107,.081,.023,4)
     pts=[(-1.986+dx,side*(width(-1.986+dx)+.001),.699+dz) for dx,dz in p]
-    pipe(pts+[pts[0]],.0047,'gasket')
+    pipe(pts+[pts[0]],.003,'gasket')
+    box((-1.986,side*(width(-1.986)+.003),.699),(.064,.005,.008),'titanium',.003,1)
 # Rain channel, stamped floor, transverse seat beams.
 for x in (-.896,-.544,-.111,.32,.78):
     box((x,0,.319),(.067,1.53,.033),'iron',.012)

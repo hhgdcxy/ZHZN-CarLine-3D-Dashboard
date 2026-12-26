@@ -3,10 +3,10 @@ def ring_joint(c,r,depth):
     for s in (-1,1):
         d=(0,s,0)
         p=(c[0],s*(depth+.028),c[1])
-        collar(p,d,.008,r*.45,r*.367,'titanium',22)
+        turned(p,d,.008,r*.45,r*.367,'titanium',36)
         rivet_ring((p[0],p[1]+s*.004,p[2]),d,r*.391,8,r*.038)
-        rod(p,(c[0],p[1]+s*.006,c[1]),r*.298,'nickel',18)
-        rod((c[0],p[1]+s*.005,c[1]),(c[0],p[1]+s*.007,c[1]),r*.19,'titanium',16)
+        rod(p,(c[0],p[1]+s*.006,c[1]),r*.298,'nickel',30)
+        rod((c[0],p[1]+s*.005,c[1]),(c[0],p[1]+s*.007,c[1]),r*.19,'titanium',28)
         bolt((c[0],p[1]+s*.007,c[1]),d,r*.092)
         box((c[0]+r*.018,s*(depth+.023),c[1]+r*.594),(.073*r,.004,.19*r),'caution')
 def tag(x,y,z,w,h):
@@ -17,8 +17,11 @@ def tag(x,y,z,w,h):
 def plug(p,q,s,r=.022):
     a=Vector(p)
     b=Vector(q)
-    rod(a,b,r,'nickel',8)
-    rod(a+(b-a)*.5,a+(b-a)*.819,r*1.076,s,10)
+    v=(b-a).normalized()
+    rod(a,b,r,'nickel',18)
+    rod(a+(b-a)*.386,a+(b-a)*.646,r*1.076,s,16)
+    rod(a+(b-a)*.707,a+(b-a)*.907,r*1.02,'titanium',6)
+    rod(b-v*.002,b+v*.005,r*.89,'rubber',12)
 ring_joint((0,.676),.204,.228)
 rivet_ring((0,0,.181),(0,0,1),.291,16,.014)
 for z,r in ((.285,.267),(.326,.27),(.412,.286)):
@@ -66,18 +69,23 @@ for z,xx in [(.419,-.37),(.728,-.391),(1.04,-.339)]:
 group('D_RobotLink')
 
 ring_joint((1.101,0),.095,.096)
-collar((.352,0,0),(1,0,0),.02,.121,.113,'robot',20)
+collar((.352,0,0),(1,0,0),.02,.121,.113,'robot',32)
 for x,r in ((.319,.122),(.797,.096),(.963,.086)):
-    collar((x,0,0),(1,0,0),.009,r+.004,r-.01,'nickel',22)
+    turned((x,0,0),(1,0,0),.009,r+.004,r-.011,'nickel',40)
 for s in (-1,1):
-    tag(.237,s*.131,.038,.162,.073)
+    box((.222,s*.129,.043),(.199,.014,.084),'graphite',.012,1)
+    lettering('EV   04',lambda u,v,t:(.222-u*s,s*(.137+t),.052+v),.127,.029,'white')
+    for k in range(5):
+        box((.222+(.049-.015*k)*s,s*.137,.021),(.011,.002,.005),'caution')
     for x in (.102,.327):
         for z in (-.031,.114):
             bolt((x,s*.129,z),(0,s,0),.013)
     # Paired power and position cables. Restrained between the elbow and wrist.
     p=bez((-.12,.018*s,.179),(-.089,.092*s,.308),(.155,.108*s,.253),(.41,.081*s,.195))
     p+=bez(p[-1],(.662,.059*s,.157),(.915,.047*s,.177),(1.041,.042*s,.062))[1:]
-    pipe(p,.011,'rubber' if s<0 else 'blue')
+    pipe(p,.011,'rubber' if s<0 else 'blue',10)
+    plug((-.113,s*.018,.163),(-.113,s*.037,.205),'titanium',.017)
+    rod((1.041,.042*s,.062),(1.068,.043*s,.057),.015,'gasket',16)
     for i in (11,18,26,30):
         a,b=p[i],p[i+1]
         rod(a,a+(b-a)*.57,.016,'titanium',9)
@@ -86,6 +94,13 @@ for x,z in ((.157,.213),(.503,.17),(.82,.141)):
     box((x,0,z),(.041,.19,.027),'titanium',.009)
     box((x,0,z-.042),(.036,.026,.069),'carbon')
     for s in (-1,1):bolt((x,.069*s,z+.014),(0,0,1),.009)
+# Wrist motor inspection cover and cooling ribs on the cast arm.
+for i in range(6):
+    x=.361+.029*i
+    box((x,0,.17),(.012,.101,.008),'iron',.004)
+for s in (-1,1):
+    for z in (-.015,.015):
+        beam((.424,s*.111,z),(.691,s*.099,z),.006,.007,'robot')
 for j in range(8):
     a=j*pi/4
     rod((-.129,.075*cos(a),.099+.075*sin(a)),(-.176,.075*cos(a),.099+.075*sin(a)),.01,'nickel',8)

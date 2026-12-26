@@ -77,7 +77,12 @@ for ob in master.objects:
         cover.matrix_world=ob.matrix_world.copy()
 for g,kind,text,w,h,m in parkSigns:
     mat=matrix(m)
-    lettering(g,text,'midnight' if kind=='number' else 'white',min(h*1.03,w/max(1,len(text))*.972),mat)
+    if kind=='charger':
+        lettering(g,text['id']+'   /   '+text['label'],'white',.042,mat,0,.103)
+        lettering(g,text['pct'],'ice',.078,mat,0,0)
+        lettering(g,text['kw'],'white',.042,mat,0,-.098)
+    else:
+        lettering(g,text,'midnight' if kind=='number' else 'white',min(h*1.03,w/max(1,len(text))*.972),mat)
 outline_labels()
 lightGroup='19 · 厂区灯光与摄影机'
 for ob in master.objects:
@@ -103,6 +108,12 @@ plant_camera('13 · 光伏充电与发运',(168,-63,41.32),(140,-7,1.015),31.07)
 plant_camera('14 · 试车环道',(19,-317,184),(0,-96,0),26.22)
 plant_camera('15 · 冷却与储能',(193,47,37),(164,98,2.31),33)
 plant_camera('16 · 厂区剖视',(113,-413,346),(0,-12,0),34.86)
+plant_camera('25 · 发运装车',(170,-39,7.911),(180,-18,2.079),38)
+plant_camera('26 · 补能枪口',bayEye,bayTarget,33)
+plant_camera('27 · 屋面光伏',(28,-31,20),(14,-26,14.389),40)
+plant_camera('28 · 动态测试站',(17,-122,9.031),(0,-98,3.847),38)
+plant_camera('29 · 门岗与闸杆',(168,-60,5.17),(184,-53,2.811),36)
+plant_camera('30 · 空闲充电桩',emptyEye,emptyTarget,30)
 for name,col in groups.items():
     for ob in col.objects:ob['ev04-park']=1
     if name.startswith('外立面') or name.startswith('14 ·'):continue

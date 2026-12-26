@@ -1,30 +1,40 @@
-"""Render the production reel from the saved Blender scene. No source data is modified."""
+"""Render the production reel and/or wheel fastening clip. Never resaves the source."""
 import bpy
 import os
+import sys
+from pathlib import Path
 
 if not bpy.app.background:
     raise RuntimeError('Run with blender --background <blend> --python model/render.py')
-film=bpy.data.scenes['工艺联动 · 单车追溯']
-bpy.context.window.scene=film
-r=film.render
-r.resolution_percentage=100
-r.resolution_x=1920
-r.resolution_y=1080
-r.fps=30
-r.use_file_extension=True
-if hasattr(r.image_settings,'media_type'):
-    r.image_settings.media_type='VIDEO'
-else:
-    r.image_settings.file_format='FFMPEG'
-r.ffmpeg.format='MPEG4'
-r.ffmpeg.codec='H264'
-r.ffmpeg.constant_rate_factor='MEDIUM'
-r.ffmpeg.ffmpeg_preset='GOOD'
-r.ffmpeg.audio_codec='NONE'
-film.eevee.taa_render_samples=12
-target=os.path.abspath(os.getenv('EV04_VIDEO_DIR','preview'))
-os.makedirs(target,exist_ok=True)
-r.filepath=os.path.join(target,'EV00_')
-film.frame_set(1)
-print('Rendering',film.name,film.frame_end,'frames to',target)
-bpy.ops.render.render(animation=True,scene=film.name)
+reels={'EV00':('工艺联动 · 单车追溯',1920,1080),
+       'FN60':('FN-60 · 轮毂拧紧动画',1280,720)}
+selected=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else ['EV00']
+if not selected or set(selected)-set(reels):
+    raise ValueError('Use -- EV00 FN60 or select one of the two reels')
+target=Path(os.getenv('EV04_VIDEO_DIR','preview')).resolve()
+target.mkdir(parents=True,exist_ok=True)
+for key in selected:
+    name,width,height=reels[key]
+    film=bpy.data.scenes[name]
+    bpy.context.window.scene=film
+    r=film.render
+    r.resolution_percentage=100
+    r.resolution_x=width
+    r.resolution_y=height
+    r.fps=30
+    r.use_file_extension=True
+    if hasattr(r.image_settings,'media_type'):
+        r.image_settings.media_type='VIDEO'
+    else:
+        r.image_settings.file_format='FFMPEG'
+    r.ffmpeg.format='MPEG4'
+    r.ffmpeg.codec='H264'
+    r.ffmpeg.constant_rate_factor='MEDIUM'
+    r.ffmpeg.ffmpeg_preset='GOOD'
+    r.ffmpeg.audio_codec='NONE'
+    film.eevee.taa_render_samples=int(os.getenv('EV04_SAMPLES','16'))
+    r.filepath=str(target/(key+'_'))
+    film.frame_set(1)
+    print('Rendering',film.name,film.frame_end,'frames to',target,flush=True)
+    bpy.ops.render.render(animation=True,scene=film.name)
+    print('Finished',key,film.frame_end,flush=True)

@@ -3,19 +3,21 @@
 import {existsSync,readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {spawnSync} from 'node:child_process'
+import {chargeShot} from '../src/campusPlan.js'
 import './snapshot.mjs'
 import './hub-motion.mjs'
 import './sequence.mjs'
 
 const sets=[
-  ['profiles','vehicle'],['machines'],['structure'],['facilities'],['extras'],
-  ['precision','wheeldetail'],['precision','cradle'],['precision','mechdetail'],
-  ['precision','profiles','cardetail'],['precision','powertrain'],['precision','interior'],
+  ['precision','profiles','fascia','upholstery','vehicle'],['precision','machines'],['structure'],['precision','workwear','facilities'],['precision','workwear','extras'],
+  ['precision','lettering','wheeldetail'],['precision','cradle'],['precision','lettering','mechdetail'],
+  ['precision','profiles','fascia','lettering','cardetail'],['precision','powertrain'],['precision','upholstery','lettering','interior'],
   ['precision','inspection'],['precision','linetools'],['precision','marriage'],['precision','hall_detail'],
   ['precision','campus_common','campus_site'],['precision','campus_common','campus_hall'],
   ['precision','profiles','campus_common','campus_transport'],
   ['precision','profiles','campus_common','campus_body'],['precision','campus_common','campus_stamp'],
-  ['precision','campus_common','campus_weld'],['precision','campus_common','campus_paint'],['precision','campus_common','campus_infra']
+  ['precision','campus_common','campus_weld'],['precision','campus_common','campus_paint'],['precision','campus_common','campus_infra'],
+  ['distance']
 ]
 const read=n=>readFileSync('model/'+n+'.py','utf8')
 const root=resolve('.').replaceAll('\\','/')
@@ -36,13 +38,17 @@ for(const files of sets){
   code+='\ndef '+name+'():\n'+body.split(/\r?\n/).map(line=>'    '+line).join('\n')+'\n'+name+'()\n'
 }
 code+='\nplacements, signs, stationNames=json.loads(r\'\'\''+readFileSync('model/pose.json','utf8')+'\'\'\')\n'+read('assemble')
-code+='\nparkItems,parkSigns=json.loads(r\'\'\''+readFileSync('model/campus.json','utf8')+'\'\'\')\n'+read('park')
+code+='\nbayTarget,bayEye='+JSON.stringify(chargeShot(0))+'\nemptyTarget,emptyEye='+JSON.stringify(chargeShot(4))+'\nparkItems,parkSigns=json.loads(r\'\'\''+readFileSync('model/campus.json','utf8')+'\'\'\')\n'+read('park')
 code+='\nmotion=json.loads(r\'\'\''+readFileSync('model/hub-motion.json','utf8')+'\'\'\')\n'+read('motion')
 code+='\nsequence=json.loads(r\'\'\''+readFileSync('model/sequence.json','utf8')+'\'\'\')\n'+read('sequence')
-code+='\n'+read('catalog')
+code+='\n'+read('catalog')+'\n'+read('studio')
 code+=`
 bpy.context.window.scene=master
 master.render.filepath='//preview/Blender.png'
+# This job always runs with --factory-startup. Do not ship the starter cube.
+starter=bpy.data.scenes.get('Scene')
+if starter and {o.name for o in starter.objects}=={'Cube','Light','Camera'}:
+    bpy.data.scenes.remove(starter)
 bpy.ops.wm.save_as_mainfile(filepath=BASE+'/纯电总装车间.blend',compress=True,relative_remap=False)
 `
 writeFileSync(out,code)

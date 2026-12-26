@@ -1,3 +1,4 @@
+import {chargeReadout} from './charging.js'
 import {factorySurface} from './materials.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -40,7 +41,7 @@ function finishGeometry(node,groups){
 export async function readAssets(){
   const library={}
   const loader=new GLTFLoader()
-  await Promise.all(['vehicle','machines','facilities','structure','mech_detail','car_detail','powertrain','interior','inspection','line_equipment','marriage','hall_detail','campus_site','campus_hall','campus_transport','campus_body','campus_weld','campus_stamp','campus_paint','campus_infra','extras','wheel_detail','cradle'].map(async key=>{
+  await Promise.all(['distance','vehicle','machines','facilities','structure','mech_detail','car_detail','powertrain','interior','inspection','line_equipment','marriage','hall_detail','campus_site','campus_hall','campus_transport','campus_body','campus_weld','campus_stamp','campus_paint','campus_infra','extras','wheel_detail','cradle'].map(async key=>{
     const gltf=await loader.parseAsync(await rawData(key),'')
     gltf.scene.updateMatrixWorld(true)
     for(const child of gltf.scene.children){
@@ -62,6 +63,43 @@ function texture(w,h,paint){
   const t=new T.CanvasTexture(canvas)
   t.colorSpace=T.SRGBColorSpace;t.anisotropy=8
   return t
+}
+// Each close-up meter gets one bounded texture. Repaint only when its
+// rounded reading changes. Never put changing values in the static sign cache.
+function meterFace(mesh,n,reading){
+  const {id,label,color,pct,kw}=chargeReadout(n,reading)
+  const signature=label+pct+kw
+  if(mesh.userData.face===signature)return
+  mesh.userData.face=signature
+  const material=mesh.material
+  if(!material.map){
+    material.map=texture(288,202,()=>{})
+    material.needsUpdate=true
+  }
+  const g=material.map.image.getContext('2d')
+  g.fillStyle='#0b1a29'
+  g.fillRect(0,0,288,202)
+  g.textBaseline='middle'
+  g.font='bold 21px "Microsoft YaHei",sans-serif'
+  g.textAlign='left'
+  g.fillStyle='#d5e9ff'
+  g.fillText(id,19,28)
+  g.textAlign='right'
+  g.fillStyle=color
+  g.fillText(label,269,28)
+  g.fillStyle='#304455'
+  g.fillRect(18,50,252,2)
+  g.textAlign='center'
+  g.font=reading?'bold 55px Arial':'bold 34px "Microsoft YaHei",sans-serif'
+  g.fillStyle='#f2ffff'
+  g.fillText(pct,144,98)
+  g.fillStyle='#304455'
+  g.fillRect(18,136,252,9)
+  g.fillStyle=color
+  if(reading)g.fillRect(18,136,252*reading.pct/100,9)
+  g.font='bold 24px Arial'
+  g.fillText(kw,144,173)
+  material.map.needsUpdate=true
 }
 const signs=new Map()
 function plate({style,text,w,h},alert=false){
@@ -101,7 +139,7 @@ function plate({style,text,w,h},alert=false){
   signs.set(key,m)
   return m
 }
-function flatShadow(){
+export function flatShadow(){
   const map=texture(128,128,(g,w,h)=>{
     const r=g.createRadialGradient(64,64,2,64,64,64)
     r.addColorStop(0,'rgba(0,0,0,.86)');r.addColorStop(.55,'rgba(0,0,0,.6)');r.addColorStop(1,'rgba(0,0,0,0)')
@@ -140,8 +178,12 @@ function effect(o){
   }
   if(o.userData.sign){
     const s=o.userData.sign
-    const mesh=new T.Mesh(new T.PlaneGeometry(s.w,s.h).rotateX(PI*.5),plate(s))
-    return mesh
+    const surface=s.style==='charger'?new T.MeshBasicMaterial({toneMapped:false}):plate(s)
+    const plane=new T.PlaneGeometry(s.w,s.h).rotateX(PI*.5)
+    // Match the -8 mm screen lettering offset baked in assemble.py. Never
+    // draw in the same depth plane as the GLB's dark glass backing.
+    if(s.style==='charger')plane.translate(0,-.008,0)
+    return new T.Mesh(plane,surface)
   }
   if(o.userData.ring){
     const mat=new T.MeshBasicMaterial({color:0xffca0a,transparent:true,depthWrite:false,opacity:.86,side:T.DoubleSide})
@@ -167,7 +209,7 @@ export function createRenderer(canvas,layout,assets){
   const root=layout.root
   root.rotation.x=-PI/2
   let quality=2
-  const mats={coating:factorySurface('coating'),solid:factorySurface('solid'),floor:factorySurface('floor'),glass:factorySurface('glass'),clear:factorySurface('clear')}
+  const mats={lacquer:factorySurface('lacquer'),coating:factorySurface('coating'),solid:factorySurface('solid'),floor:factorySurface('floor'),glass:factorySurface('glass'),clear:factorySurface('clear')}
   const counts={},batches={},extras=[]
   root.traverse(o=>{
     const k=o.userData.asset
@@ -183,19 +225,23 @@ export function createRenderer(canvas,layout,assets){
   const fake=new T.InstancedMesh(new T.PlaneGeometry(),flatShadow(),shadowCount)
   fake.frustumCulled=false
   scene.add(fake)
-  const batchList=[],oRange={}
+  const batchList=[],oRange={},proxy={}
   for(const [k,n] of Object.entries(counts)){
     if(!assets[k])throw Error('缺少模型 '+k)
     // Distance bands in metres. Keep continuous outlines and moving shafts at all inspection distances.
     let range=k.startsWith('D_')?27:Infinity
     if(['D_DriveF','D_DriveR','D_Cooler','D_Pack','D_Shield','D_Cockpit','D_Seats'].includes(k))range=17
-    if(k==='D_Wheel')range=19
-    if(['HubBolt','Spindle','Brake','Disc'].includes(k))range=34
+    if(['D_Operator','D_Technician','D_Crate','D_Seats','D_Cockpit','D_DriveF','D_DriveR'].includes(k))range=13
+    if(k==='D_Wheel')range=15
+    if(k==='D_RobotSocket'||k==='D_ChargeStand'||k==='D_ChargeLead')range=12
+    if(k==='D_RobotLink'||k==='D_RobotFore'||k==='D_RobotBase')range=17
+    if(['HubBolt','Spindle','Brake','BrakeL','Disc'].includes(k))range=34
     oRange[k]=[range===Infinity?Infinity:Math.min(8,range),range*.69,range].map(x=>x*x)
-    batches[k]=assets[k].map(({geo,type})=>{
+    function batch({geo,type}){
       const coated=['BodyFrame','BodyFloor','BareSkins'].includes(k)&&type==='solid'
       if(coated)geo.setAttribute('coatEdge',new T.InstancedBufferAttribute(new Float32Array(n),1).setUsage(T.DynamicDrawUsage))
-      const mesh=new T.InstancedMesh(geo,mats[k==='Floor'?'floor':coated?'coating':type],n)
+      const lacquer=type==='solid'&&/^(D_)?(Shell|Door[LR][01])$/.test(k)
+      const mesh=new T.InstancedMesh(geo,mats[k==='Floor'?'floor':coated?'coating':lacquer?'lacquer':type],n)
       mesh.name=k;mesh.frustumCulled=false
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
       mesh.setColorAt(0,new T.Color(1,1,1))
@@ -204,7 +250,12 @@ export function createRenderer(canvas,layout,assets){
       mesh.receiveShadow=type==='solid'
       scene.add(mesh);batchList.push(mesh)
       return mesh
-    })
+    }
+    batches[k]=assets[k].map(batch)
+    if(assets['L_'+k]){
+      const distance=k==='Shell'||k==='Truck'?34:k==='Wheel'?18:23
+      proxy[k]={batches:assets['L_'+k].map(batch),range:[.5,.75,1].map(f=>(f*distance)**2)}
+    }
   }
   const m=new T.Matrix4(),scratch=new T.Matrix4(),frustum=new T.Frustum(),sphere=new T.Sphere(),eye=new T.Vector3()
   const colors=new Map(),scratchPoint=new T.Vector3()
@@ -257,8 +308,13 @@ export function createRenderer(canvas,layout,assets){
       o.updateWorldMatrix(false,false)
       const {asset,paint,shadow,fx,sign,alert,ring}=o.userData
       if(asset){
-        if(oRange[asset][quality]<Infinity&&eye.distanceToSquared(scratchPoint.setFromMatrixPosition(o.matrixWorld))>oRange[asset][quality])return
-        const set=batches[asset]
+        const lod=proxy[asset]
+        const limit=oRange[asset][quality]
+        const d2=lod||limit<Infinity?eye.distanceToSquared(scratchPoint.setFromMatrixPosition(o.matrixWorld)):0
+        if(d2>limit)return
+        // Hysteresis prevents flicker when a vehicle stops at a distance boundary.
+        if(lod)o.userData.low=d2>lod.range[quality]*(o.userData.low?.88:1)
+        const set=lod&&o.userData.low?lod.batches:batches[asset]
         for(const b of set){
           sphere.copy(b.geometry.boundingSphere).applyMatrix4(o.matrixWorld)
           sphere.radius+=1.6
@@ -272,6 +328,13 @@ export function createRenderer(canvas,layout,assets){
         scratch.makeScale(shadow[0],shadow[1],1)
         fake.setMatrixAt(fake.count++,m.multiplyMatrices(o.matrixWorld,scratch))
       }else if(fx){
+        if(sign?.style==='charger'){
+          const p=scratchPoint.setFromMatrixPosition(o.matrixWorld)
+          if(eye.distanceToSquared(p)>225)return
+          sphere.center.copy(p);sphere.radius=.31
+          if(!frustum.intersectsSphere(sphere))return
+          meterFace(fx,sign.text,o.userData.reading)
+        }
         fx.visible=true;fx.matrix.copy(o.matrixWorld);fx.matrixWorldNeedsUpdate=true
         if(o.userData.rain)fx.matrix.elements[13]+=.26-(t*1.52%.427)
         if(sign?.style==='status')fx.material=plate(sign,!!alert)

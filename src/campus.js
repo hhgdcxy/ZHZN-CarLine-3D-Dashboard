@@ -1,7 +1,8 @@
 import {SLOT,colourOf,handover} from './flow.js'
+import {stationPower,chargeStatus} from './charging.js'
 import {createProcesses} from './process.js'
 import {Vector3} from 'three'
-import {SECTORS,HALLS,sectorAnchor,slotInUse,chargeConnected,chargingRows,carparkRows,outboundY,trackStart} from './campusPlan.js'
+import {SECTORS,HALLS,sectorAnchor,slotInUse,chargeConnected,chargingRows,chargingBay,carparkRows,outboundY,trackStart} from './campusPlan.js'
 import {lapPoint,rectangleRoute,mod} from './routes.js'
 import {paints,span,vin,TAKT} from './simulation.js'
 import {WHEEL} from './fastening.js'
@@ -166,15 +167,26 @@ export function createCampus(parent,kit){
       sign(canopy,'room','DC  /  '+(row?'B':'A')+'0'+(j+1)+'     CHARGING',0,-2.933,3.602,10.854,.396)
     }
     for(let i=0;i<20;i++){
-      const x=106.11+i*3.2
-      item(lot,'LotSpace',x,y,.001)
       const n=row*20+i,on=chargeConnected(n)
-      const pedestal=item(lot,'ChargeStand',x,y,0,0,on?'#12eaaf':'#489eef')
-      charging.push({n,on,pedestal})
-      if(!on)continue
-      occupancy.charge++
-      parked(lot,x,y,.017,PI/2,130+n)
-      item(lot,'ChargeLead',x,y,0)
+      const [x]=chargingBay(n)
+      item(lot,'LotSpace',x,y,.001)
+      const pedestal=item(lot,'ChargeStand',x,y)
+      const display=sign(pedestal,'charger',n,0,3.136,1.192,.468,.329)
+      let lead=null
+      if(on){
+        occupancy.charge++
+        // Reverse into the bay. The charge inlet is on the rear right quarter panel.
+        parked(lot,x,y,.017,-PI/2,130+n)
+        lead=item(lot,'ChargeLead',x,y,0,0,stockColor(130+n))
+      }
+      charging.push({n,on,pedestal,lead,display})
+      operations.push(t=>{
+        const reading=on?stationPower(t,n):null
+        const {color}=chargeStatus(reading)
+        pedestal.userData.paint=color
+        if(lead)lead.userData.paint=color // The separate flap retains the car's paint.
+        display.userData.reading=reading
+      })
     }
   }
   for(const [i,y] of outboundY.entries()){

@@ -24,6 +24,10 @@ def finish(name, h, rough=.48, metal=0., alpha=1., light=0.):
     shader.inputs['Metallic'].default_value=metal
     shader.inputs['Roughness'].default_value=rough
     shader.inputs['Alpha'].default_value=alpha
+    if name in ('paint','robot','window','nappa'):
+        amount,roughness={'paint':(.62,.15),'robot':(.28,.22),'window':(.38,.08),'nappa':(.075,.5)}[name]
+        shader.inputs['Coat Weight'].default_value=amount
+        shader.inputs['Coat Roughness'].default_value=roughness
     if light>0:
         shader.inputs['Emission Color'].default_value=rgb(h)
         shader.inputs['Emission Strength'].default_value=light
