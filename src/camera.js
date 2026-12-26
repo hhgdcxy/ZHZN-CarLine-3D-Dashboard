@@ -2,19 +2,21 @@ import {Vector3,PerspectiveCamera,Raycaster,Box3,Vector2} from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {ease,STATIONS,clamp} from './simulation.js'
 import {LINES} from './layout.js'
+import {SECTORS,sitePoint} from './campusPlan.js'
 // Display coordinates are Y-up. Blender and the factory arrangement use Z-up.
 const shots=[
   [[1,2,-1],[34,23,45]], [[2,2,0],[7,34,51]], [[-14,1.62,-23],[-6.9,13.86,-7.3]],
   [[-2,4,0],[21,20,25]], [[-59,3.48,28],[-29,16.7,15.8]], [[-58,1.85,-27],[-41,14,-8]],
   [[0,3,29],[14,14.93,12.51]], [[54,1.16,26],[41,14.88,8.41]]
 ]
+const PI=Math.PI
 const vec=a=>new Vector3(...a)
 export function createRig(canvas,onManual){
-  const camera=new PerspectiveCamera(36,innerWidth/innerHeight,.094,660)
+  const camera=new PerspectiveCamera(36,innerWidth/innerHeight,.094,1750)
   const orbit=new OrbitControls(camera,canvas)
   orbit.enableDamping=true
   orbit.dampingFactor=.123
-  orbit.minDistance=.48;orbit.maxDistance=201
+  orbit.minDistance=.48;orbit.maxDistance=925
   orbit.maxPolarAngle=Math.PI*.495
   orbit.zoomSpeed=1.09;orbit.rotateSpeed=.605;orbit.panSpeed=.694
   let flight=null
@@ -53,7 +55,43 @@ export function createRig(canvas,onManual){
     const x=STATIONS[i].x,z=-LINES[line]
     to([x,3.239,z],[x-5.416,6.389,z+14.529],.711)
   }
+  function campus(i,angle=0,mode='3d',duration=1.37){
+    const [target,from]=SECTORS[i].shots[angle].map(sitePoint)
+    if(mode==='3d'){
+      if(i===0||i===8&&angle===0){
+        const [cx,cy,w,h,height]=SECTORS[i].bounds
+        const at=vec(target),dir=vec(from).sub(at).normalize()
+        const right=new Vector3().crossVectors(camera.up,dir).normalize()
+        const up=new Vector3().crossVectors(dir,right)
+        const tan=Math.tan(camera.fov*PI/360)
+        at.addScaledVector(up,-(i===0?17:7))
+        let distance=0
+        for(const x of [-w/2,w/2])for(const y of [-h/2,h/2])for(const z of [0,height]){
+          const rel=new Vector3(cx+x,z,-cy-y).sub(at)
+          distance=Math.max(distance,rel.dot(dir)+Math.max(
+            Math.abs(rel.dot(right))/(tan*camera.aspect*.92),Math.abs(rel.dot(up))/(tan*.758)))
+        }
+        return to(at.toArray(),at.clone().addScaledVector(dir,distance).toArray(),duration)
+      }
+      return to(target,from,duration)
+    }
+    const [x,y,w,h]=SECTORS[i].bounds
+    const at=[x,0,-y],distance=Math.max(h,w/Math.max(.55,camera.aspect))*2.29
+    const d=mode==='top'?[0,distance,.044]:mode==='front'?[distance,.38*distance,0]:[0,.389*distance,distance]
+    to(at,d.map((v,k)=>at[k]+v),duration)
+  }
+  function chase(p,dt,reset=false){
+    const {x,y,yaw}=p
+    const a=Math.cos(yaw),b=Math.sin(yaw)
+    const target=[x+2.17*a,1.082,-y-2.17*b]
+    const eye=[x-6.66*a+4.18*b,3.274,-y+6.66*b+4.18*a]
+    const k=reset?1:1-Math.exp(-dt*11.9)
+    flight=null
+    camera.position.lerp(vec(eye),k)
+    orbit.target.lerp(vec(target),k)
+  }
   function standard(mode,options){
+    if(options.campus>=0)return campus(options.campus,options.siteAngle,mode)
     const {selected:i,selectedLine:line,single,explode,focus,zone:region}=options
     if(mode==='3d'){
       if(explode) return rig.explode(i,line)
@@ -86,6 +124,9 @@ export function createRig(canvas,onManual){
     orbit.autoRotateSpeed=.766
     orbit.update(dt)
     camera.position.y=Math.max(.52,camera.position.y)
+    const range=camera.position.distanceTo(orbit.target)
+    const near=range>350?9:range>140?2.5:range>55?.61:.094
+    if(camera.near!==near){camera.near=near;camera.updateProjectionMatrix()}
     camera.updateMatrixWorld()
   }
   const ray=new Raycaster(),box=new Box3(),pt=new Vector3(),a=new Vector3(),b=new Vector3()
@@ -102,12 +143,24 @@ export function createRig(canvas,onManual){
     }
     return hit
   }
+  function pickCampus(x,y){
+    ray.setFromCamera(new Vector2(x/innerWidth*2-1,1-y/innerHeight*2),camera)
+    let nearest=Infinity,hit=0
+    for(let i=1;i<SECTORS.length;i++){
+      const [cx,cy,w,h,z]=SECTORS[i].bounds
+      box.set(a.set(cx-w/2,0,-cy-h/2),b.set(cx+w/2,z,-cy+h/2))
+      if(!ray.ray.intersectBox(box,pt))continue
+      const d=ray.ray.origin.distanceToSquared(pt)
+      if(d<nearest){hit=i;nearest=d}
+    }
+    return hit
+  }
   zone(0,0)
   function wheel(line){
     // Sightline from forward of the left front wheel, between the operator and the spindle.
     const x=STATIONS[5].x+1.48,z=-LINES[line]
     to([x,.932,z+1.143],[x+1.326,1.499,z+1.987],.899)
   }
-  const rig={camera,orbit,wheel,to,zone,station,explode,standard,follow,update,resize,pick,get isMoving(){return !!flight}}
+  const rig={camera,orbit,campus,pickCampus,chase,wheel,to,zone,station,explode,standard,follow,update,resize,pick,get isMoving(){return !!flight}}
   return rig
 }

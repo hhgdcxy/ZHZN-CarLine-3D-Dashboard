@@ -45,15 +45,21 @@ export function factorySurface(type){
     depthWrite:!transparent,envMapIntensity:1,forceSinglePass:true})
   m.customProgramCacheKey=()=>'ev04-'+type
   m.onBeforeCompile=s=>{
-    const decal=floor?'varying vec2 floorUV;':''
-    const coord=floor?'floorUV = (modelMatrix * instanceMatrix * vec4(position,1.)).xz;':''
+    const coating=type==='coating'
+    const decal=floor?'varying vec2 floorUV;':coating?'varying vec2 coatDistance;':''
+    const coord=floor?'floorUV = (modelMatrix * instanceMatrix * vec4(position,1.)).xz;':coating?'coatDistance=vec2(position.x-coatEdge,finish.w);':''
     if(floor)s.uniforms.grainMap={value:grain}
-    s.vertexShader='attribute vec4 finish; varying vec3 fStyle; '+decal+'\n'+s.vertexShader
+    s.vertexShader=(coating?'attribute float coatEdge;':'')+'attribute vec4 finish; varying vec3 fStyle; '+decal+'\n'+s.vertexShader
       .replace('#include <color_vertex>',`
         vColor = mix(color,instanceColor,finish.w);
         fStyle = finish.xyz;
         ${coord}`)
     let surfaceCode='float roughnessFactor = fStyle.x;'
+    if(coating)surfaceCode+=`
+        float unpainted = smoothstep(-.09,.09,coatDistance.x)*coatDistance.y;
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.56,.58,.55),unpainted);
+        roughnessFactor = mix(roughnessFactor,.66,unpainted);
+    `
     if(floor){
       surfaceCode+=`
         vec3 grit = texture2D(grainMap, floorUV/13.4).rgb - vec3(0.5);

@@ -71,18 +71,24 @@
       <span><b>纯电总装车间 <i></i></b><small>良夜工业 · EV FINAL ASSEMBLY</small></span>
     </button>
     <nav id="tools" class="white">
+      <div class="toolStart white">
+      <button id="siteToggle" data-act="campus" title="厂区与总装切换 (0)">厂区总览</button>
       <button class="dark" data-act="overview">整线总览</button>
       <button class="switch" data-act="tour">导演巡游</button>
+      </div>
+      <div class="toolEnd white">
       <button class="switch" data-act="roof">屋架</button>
       <button class="switch" data-act="layers">车间分层</button>
       <button class="switch" data-act="guide">工艺说明</button>
       <button class="switch on" data-act="board">数据看板</button>
       <label class="q">画质<select id="quality" aria-label="画质"><option value="2">精细</option><option value="1">均衡</option><option value="0">流畅</option></select></label>
       <button data-act="full" title="切换全屏 (F)" aria-label="全屏"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+      </div>
     </nav>
     <div class="subnav">
       <button class="white" id="stations" aria-expanded="false"><span>☰ 工位</span><span id="stationName"></span><span class="plus">＋</span></button>
       <nav id="zones" class="white" aria-label="车间分区"></nav>
+      <nav id="campusnav" class="white" aria-label="厂区分区"></nav>
     </div>
     <div id="menu" class="white pop" hidden><div id="lineChoice"><button data-line="0">A 线 · 主装</button><button data-line="1">B 线 · 并行</button></div><div id="choices"></div></div>
     <div id="about" class="white pop" hidden>
@@ -90,6 +96,7 @@
       <dl><dt>左键拖动</dt><dd>旋转车间</dd><dt>右键拖动</dt><dd>平移视角</dd><dt>滚轮</dt><dd>缩放</dd><dt>双击工位</dt><dd>进入单机</dd><dt>空格</dt><dd>暂停或播放</dd><dt>F / H</dt><dd>全屏 / 纯净</dd></dl>
     </div>
   </section>
+  <aside id="sitePanel" class="panel" aria-label="厂区运行数据" hidden></aside>
   <div id="hubControls" class="white" hidden>
     <button data-act="wheel" id="hubView">轮毂特写</button><button data-act="replay" id="hubReplay">重播拧紧</button><span id="hubStatus"></span>
   </div>
@@ -103,6 +110,11 @@
   <div id="alerts" hidden></div>
   <section id="dock" class="white">
     <div id="controls">
+      <div class="set" id="siteControls">
+        <button data-act="bird">全厂鸟瞰</button>
+        <button data-act="angle" id="siteAngle">近景</button>
+        <button data-act="chase" id="siteChase">跟车试驾</button>
+      </div>
       <div class="set">
         <button data-act="all">整线</button>
         <button data-act="single">单机</button>
@@ -125,7 +137,7 @@
     </div>
     <input id="scrub" type="range" min="0" max="1200" step=".1" value="108" aria-label="拖动演示时间">
     <div id="info"><span>电车 <b id="vehicle">EV-001001</b></span><span>进度 <b id="work">涂装车身入线</b></span><span>在制 <b id="count">8台</b></span><span>下线 <b id="done">1台</b></span><span>节拍 <b>75s</b></span></div>
-    <div id="strip"></div>
+    <div id="siteInfo"></div><div id="strip"></div>
   </section>
   <button id="restore" class="white" data-act="clean" hidden>退出纯净</button>
 </div>

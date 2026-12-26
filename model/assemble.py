@@ -86,17 +86,19 @@ for g,kind,text,w,h,m in signs:
     else:
         lettering(g,text,'dark',1.148,mat)
 # Outline the lettering so the source scene can be opened outside Windows without shipping a font.
-bpy.context.view_layer.update()
-dg=bpy.context.evaluated_depsgraph_get()
-for o in list(twin.objects):
-    if o.type!='FONT' or not o.get('ev04'):continue
-    mesh=bpy.data.meshes.new_from_object(o.evaluated_get(dg))
-    old=o.data
-    obj=entry(o.users_collection[0].name,'Letter · '+o['label'],mesh)
-    obj.matrix_world=o.matrix_world.copy()
-    obj['label']=o['label']
-    bpy.data.objects.remove(o,do_unlink=True)
-    if not old.users:bpy.data.curves.remove(old)
+def outline_labels():
+    bpy.context.view_layer.update()
+    dg=bpy.context.evaluated_depsgraph_get()
+    for o in list(twin.objects):
+        if o.type!='FONT' or not o.get('ev04'):continue
+        mesh=bpy.data.meshes.new_from_object(o.evaluated_get(dg))
+        old=o.data
+        obj=entry(o.users_collection[0].name,'Letter · '+o['label'],mesh)
+        obj.matrix_world=o.matrix_world.copy()
+        obj['label']=o['label']
+        bpy.data.objects.remove(o,do_unlink=True)
+        if not old.users:bpy.data.curves.remove(old)
+outline_labels()
 lightGroup='07 · 灯光与摄影机'
 def look(obj,pos,target):
     obj.location=pos

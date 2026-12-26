@@ -37,7 +37,7 @@ function finishGeometry(node,groups){
 export async function readAssets(){
   const library={}
   const loader=new GLTFLoader()
-  await Promise.all(['vehicle','machines','facilities','structure','mech_detail','car_detail','powertrain','interior','inspection','line_equipment','marriage','hall_detail','extras','wheel_detail','cradle'].map(async key=>{
+  await Promise.all(['vehicle','machines','facilities','structure','mech_detail','car_detail','powertrain','interior','inspection','line_equipment','marriage','hall_detail','campus_site','campus_hall','campus_transport','campus_body','campus_weld','campus_stamp','campus_paint','campus_infra','extras','wheel_detail','cradle'].map(async key=>{
     const gltf=await loader.parseAsync(await rawData(key),'')
     gltf.scene.updateMatrixWorld(true)
     for(const child of gltf.scene.children){
@@ -85,6 +85,8 @@ function plate({style,text,w,h},alert=false){
       label(st.code,18,55,57,'#ffcf31',395)
       label(st.name,18,142,72,'#fcfdfd',730)
       label(alert?'●  FAULT':'●  ONLINE',978,52,41,alert?'#ffdfca':'#25f19c',269,'right')
+    }else if(style==='hall'||style==='number'){
+      label(text,500,102,style==='number'?205:166,style==='number'?'#101c22':'#fbfcfe',985,'center')
     }else{
       const fill=style==='sub'?'#c67d19':style==='room'?'#f3f4ef':'#101c22'
       if(style==='banner'){g.fillStyle='#f6f7f1';g.fillRect(0,0,1000,200);g.fillStyle='#ffc11c';g.fillRect(0,178,1000,22)}
@@ -162,7 +164,7 @@ export function createRenderer(canvas,layout,assets){
   const root=layout.root
   root.rotation.x=-PI/2
   let quality=2
-  const mats={solid:factorySurface('solid'),floor:factorySurface('floor'),glass:factorySurface('glass'),clear:factorySurface('clear')}
+  const mats={coating:factorySurface('coating'),solid:factorySurface('solid'),floor:factorySurface('floor'),glass:factorySurface('glass'),clear:factorySurface('clear')}
   const counts={},batches={},extras=[]
   root.traverse(o=>{
     const k=o.userData.asset
@@ -173,7 +175,9 @@ export function createRenderer(canvas,layout,assets){
       o.userData.fx=fx;extras.push(fx)
     }
   })
-  const fake=new T.InstancedMesh(new T.PlaneGeometry(),flatShadow(),512)
+  let shadowCount=0
+  root.traverse(o=>{if(o.userData.shadow)shadowCount++})
+  const fake=new T.InstancedMesh(new T.PlaneGeometry(),flatShadow(),shadowCount)
   fake.frustumCulled=false
   scene.add(fake)
   const batchList=[],oRange={}
@@ -186,12 +190,14 @@ export function createRenderer(canvas,layout,assets){
     if(['HubBolt','Spindle','Brake','Disc'].includes(k))range=34
     oRange[k]=[range===Infinity?Infinity:Math.min(8,range),range*.69,range].map(x=>x*x)
     batches[k]=assets[k].map(({geo,type})=>{
-      const mesh=new T.InstancedMesh(geo,mats[k==='Floor'?'floor':type],n)
+      const coated=['BodyFrame','BodyFloor','BareSkins'].includes(k)&&type==='solid'
+      if(coated)geo.setAttribute('coatEdge',new T.InstancedBufferAttribute(new Float32Array(n),1).setUsage(T.DynamicDrawUsage))
+      const mesh=new T.InstancedMesh(geo,mats[k==='Floor'?'floor':coated?'coating':type],n)
       mesh.name=k;mesh.frustumCulled=false
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
       mesh.setColorAt(0,new T.Color(1,1,1))
       mesh.instanceColor.setUsage(T.DynamicDrawUsage)
-      mesh.castShadow=type==='solid'&&!k.startsWith('D_')&&!['Floor','Fence','Walls','Roof','Rail','Overhead'].includes(k)
+      mesh.castShadow=type==='solid'&&!k.startsWith('D_')&&!['Floor','Fence','Walls','Roof','Rail','Overhead','CampusGround','ProvingLoop','LotSpace'].includes(k)
       mesh.receiveShadow=type==='solid'
       scene.add(mesh);batchList.push(mesh)
       return mesh
@@ -228,11 +234,13 @@ export function createRenderer(canvas,layout,assets){
     for(const o of extras)o.visible=false
     fake.count=0
     eye.copy(camera.position)
+    layout.campus.refine(eye,quality)
     const distance=eye.distanceTo(at)
-    const extent=distance<4?5:distance<19?19:distance<36?36:distance<74?61:96
+    scene.fog.density=layout.campus.root.visible?Math.min(.00165,.212/Math.max(1,distance)):.00285
+    const extent=distance<4?5:distance<19?19:distance<36?36:distance<74?61:distance<158?96:distance<335?187:297
     if(lastExtent!==extent){
       const sc=sunlight.shadow.camera
-      Object.assign(sc,{left:-extent,right:extent,top:extent*.89,bottom:-extent*.89})
+      Object.assign(sc,{left:-extent,right:extent,top:extent*.89,bottom:-extent*.89,far:Math.max(148,extent*3.4)})
       sc.updateProjectionMatrix()
       sunlight.shadow.normalBias=Math.min(.038,extent*.00094)
       sunlight.shadow.bias=-Math.min(.000135,extent*.0000032)
@@ -241,7 +249,7 @@ export function createRenderer(canvas,layout,assets){
     const grid=extent*.024
     targetLight.set(Math.round(at.x/grid)*grid,0,Math.round(at.z/grid)*grid)
     sunlight.target.position.copy(targetLight)
-    sunlight.position.copy(targetLight).add(sunOffset)
+    sunlight.position.copy(targetLight).addScaledVector(sunOffset,Math.max(1,extent/63))
     root.traverseVisible(o=>{
       const {asset,paint,shadow,fx,sign,alert,ring}=o.userData
       if(asset){
@@ -251,6 +259,7 @@ export function createRenderer(canvas,layout,assets){
           sphere.copy(b.geometry.boundingSphere).applyMatrix4(o.matrixWorld)
           sphere.radius+=1.6
           if(!frustum.intersectsSphere(sphere))continue
+          if(b.geometry.attributes.coatEdge)b.geometry.attributes.coatEdge.setX(b.count,o.userData.edge??3)
           b.setMatrixAt(b.count,o.matrixWorld)
           b.setColorAt(b.count,colour(alert?'#fb3428':paint))
           b.count++
@@ -271,6 +280,7 @@ export function createRenderer(canvas,layout,assets){
     for(const b of batchList){
       b.visible=b.count>0
       if(!b.visible)continue
+      if(b.geometry.attributes.coatEdge)b.geometry.attributes.coatEdge.needsUpdate=true
       b.instanceMatrix.needsUpdate=b.instanceColor.needsUpdate=true
     }
     fake.instanceMatrix.needsUpdate=true

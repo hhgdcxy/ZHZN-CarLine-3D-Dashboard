@@ -1,3 +1,4 @@
+import {createCampus} from './campus.js'
 import {Group} from 'three'
 import {WHEEL,pattern,fastening} from './fastening.js'
 import {readLine,paints,vin,STATIONS,clamp,span,mix} from './simulation.js'
@@ -44,7 +45,7 @@ function robot(parent,x,y,index,n){
   const base=item(root,'RobotBase')
   const link=item(base,'RobotLink',0,0,.676)
   const fore=item(link,'RobotFore',0,0,1.22)
-  const wrist=item(fore,socket?'RobotSocket':'RobotTool',1.101,0,0)
+  const wrist=item(fore,socket?'RobotSocket':index===8?'SpotGun':'RobotTool',1.101,0,0)
   const spindles=socket?pattern.map(([a,b])=>item(wrist,'Spindle',WHEEL.driveStart,a,b)):[]
   wrist.rotation.order='YXZ'
   function pose(p,t){
@@ -55,8 +56,12 @@ function robot(parent,x,y,index,n){
     const dx=socket?0:Math.cos(turn)*(.47+(.18*approach))
     const dist=socket?Math.abs(y)-work.toolTip-WHEEL.reach:mix(.46,1.35,approach)+.12*Math.sin(turn)
     const up=socket?WHEEL.conveyor+WHEEL.center-WHEEL.stand:index===4?1.89+.23*Math.cos(turn):1.34+.48*(1-approach)+.2*Math.sin(turn)
-    const angle= Math.atan2(dist*dir,dx)
-    const h=Math.hypot(dist,dx)
+    solve(dx,dist*dir,up,socket?0:.3+.32*Math.sin(turn),socket?0:turn*.32)
+    for(const spindle of spindles)spindle.rotation.x=work.angle
+  }
+  function solve(dx,dy,up,pitch=0,roll=0){
+    const angle=Math.atan2(dy,dx)
+    const h=Math.hypot(dy,dx)
     const dz=up-.676
     const a=1.22,b=1.101
     const d=clamp(Math.hypot(h,dz),.18,2.31)
@@ -65,11 +70,15 @@ function robot(parent,x,y,index,n){
     base.rotation.z=angle
     link.rotation.y=PI/2-shoulder
     fore.rotation.y=PI/2-elbow
-    wrist.rotation.y=-link.rotation.y-fore.rotation.y+(socket?0:.3+.32*Math.sin(turn))
-    wrist.rotation.x=socket?0:turn*.32
-    for(const spindle of spindles)spindle.rotation.x=work.angle
+    wrist.rotation.y=-link.rotation.y-fore.rotation.y+pitch
+    wrist.rotation.x=roll
   }
-  return {root,pose,wrist,spindles}
+  function aim(tx,ty,tz,reach){
+    const dx=tx-root.position.x,dy=ty-root.position.y
+    const factor=1-reach/Math.hypot(dx,dy)
+    solve(dx*factor,dy*factor,tz-root.position.z)
+  }
+  return {root,pose,wrist,spindles,aim}
 }
 function vehicle(parent,paint){
   const root=empty(parent)
@@ -415,10 +424,14 @@ export function createLayout(){
     part(log,'PartsRack',50,y,.014)
     for(let k=0;k<3;k++)part(log,'Crate',57+3.11*k,y,.034)
   }
+  const campus=createCampus(root,{empty,item,shade,sign,part,robot,vehicle})
   function update(t,opt={}){
     const {scenario=0,single=false,selected=0,selectedLine=0,explode=0,levels=[0,0,0,0],roofOn=false}=opt
     const lines=[readLine(opt.hold??t,0,scenario),readLine(t,1)]
     for(const s of lines)s.motionTime=t
+    campus.update(t,lines,opt)
+    const outside=campus.root.visible
+    const closed=outside&&campus.covers[4].visible&&!opt.snapshot
     floor.visible=!single
     plant.visible=single
     if(single){
@@ -426,23 +439,25 @@ export function createLayout(){
       deck.visible=explode<.04
       table.visible=!deck.visible
     }
-    log.visible=rails.visible=walls.visible=!(single||explode>0)
+    walls.visible=!(single||explode>0)
+    arms.visible=!closed
+    log.visible=rails.visible=walls.visible&&!closed
     log.position.z=levels[1]*12.3
     rails.position.z=levels[2]*19
     walls.position.z=levels[1]*7.9
     walls.position.y=levels[1]*5.8
     roof.position.z=levels[3]*23
-    roof.visible=(!single&&roofOn)
+    roof.visible=!single&&(outside?campus.covers[4].visible:roofOn)
     arms.position.z=levels[0]*3.5
     for(const [l,row] of cells.entries()){
       for(const c of row){
         const focus=c.st.i===selected&&l===selectedLine
         c.root.visible=!single||focus
-        if(c.root.visible)c.pose(lines[l],focus?explode:0,single)
+        if(c.root.visible&&arms.visible)c.pose(lines[l],focus?explode:0,single)
       }
     }
     if(log.visible)for(const fn of moving)fn(t,lines)
     return lines[selectedLine]
   }
-  return {root,plant,floor,log,arms,rails,roof,walls,cells,update}
+  return {root,plant,floor,log,arms,rails,roof,walls,cells,campus,update}
 }

@@ -10,7 +10,11 @@ const sets=[
   ['profiles','vehicle'],['machines'],['structure'],['facilities'],['extras'],
   ['precision','wheeldetail'],['precision','cradle'],['precision','mechdetail'],
   ['precision','profiles','cardetail'],['precision','powertrain'],['precision','interior'],
-  ['precision','inspection'],['precision','linetools'],['precision','marriage'],['precision','hall_detail']
+  ['precision','inspection'],['precision','linetools'],['precision','marriage'],['precision','hall_detail'],
+  ['precision','campus_common','campus_site'],['precision','campus_common','campus_hall'],
+  ['precision','profiles','campus_common','campus_transport'],
+  ['precision','profiles','campus_common','campus_body'],['precision','campus_common','campus_stamp'],
+  ['precision','campus_common','campus_weld'],['precision','campus_common','campus_paint'],['precision','campus_common','campus_infra']
 ]
 const read=n=>readFileSync('model/'+n+'.py','utf8')
 const root=resolve('.').replaceAll('\\','/')
@@ -31,6 +35,7 @@ for(const files of sets){
   code+='\ndef '+name+'():\n'+body.split(/\r?\n/).map(line=>'    '+line).join('\n')+'\n'+name+'()\n'
 }
 code+='\nplacements, signs, stationNames=json.loads(r\'\'\''+readFileSync('model/pose.json','utf8')+'\'\'\')\n'+read('assemble')
+code+='\nparkItems,parkSigns=json.loads(r\'\'\''+readFileSync('model/campus.json','utf8')+'\'\'\')\n'+read('park')
 code+='\nmotion=json.loads(r\'\'\''+readFileSync('model/hub-motion.json','utf8')+'\'\'\')\n'+read('motion')
 code+='\n'+read('catalog')
 code+=`

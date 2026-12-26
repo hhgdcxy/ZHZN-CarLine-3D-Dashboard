@@ -1,3 +1,6 @@
+import {SECTORS,PARK_TOUR,sectorCode,trackStart} from './campusPlan.js'
+import {lapPoint} from './routes.js'
+import {siteStats,siteBar,siteRows,panelTitle} from './sitePanel.js'
 import {fastening,hubRange,hubSteps} from './fastening.js'
 import {Vector3} from 'three'
 import {readAssets,createRenderer} from './render.js'
@@ -14,6 +17,7 @@ const toggle=(el,cls,value)=>el.classList.toggle(cls,!!value)
 const active=(el,yes)=>{toggle(el,'on',yes);el.setAttribute('aria-pressed',String(!!yes))}
 const display=(id,yes)=>$(id).hidden=!yes
 const defaults=()=>({t:108,speed:4,playing:true,scenario:0,selected:0,selectedLine:0,
+  campus:-1,siteAngle:0,sitePanel:false,previousBoard:true,chase:false,
   board:true,zone:0,view:'3d',single:false,focus:false,roof:false,layers:false,tour:false,guide:false,
   split:false,show:[true,true,true,true],clean:false,explode:false,detail:'Pack',follow:false,
   hub:false,hubEnd:null,stops:[],torque:'pack',inspect:'',axis:null,tourTime:0,tourIndex:-1,chosen:false,hold:null})
@@ -48,6 +52,14 @@ function downloadReport(){
   setTimeout(()=>URL.revokeObjectURL(url),2000)
 }
 function build(){
+  html('campusnav',SECTORS.map(({name},i)=>'<button data-sector="'+i+'">'+(i?'<small>'+sectorCode(i)+'</small>':'')+name+'</button>').join(''))
+  for(const [i,area] of SECTORS.entries()){
+    if(!i)continue
+    const marker=document.createElement('button')
+    marker.className='siteTag';marker.dataset.sector=i;marker.id='sector'+i;marker.hidden=true
+    marker.innerHTML='<small>'+sectorCode(i)+'</small>'+area.name
+    $('tags').appendChild(marker)
+  }
   html('rows',buttons(STATIONS.map(s=>`<button data-st="${s.i}" title="${s.code} · 查看该工位"><span>${s.no} ${s.name}</span><strong></strong><em></em><i></i></button>`)))
   html('choices',buttons(STATIONS.map(s=>`<button data-st="${s.i}"><code>${s.code}</code>${s.name}<span>›</span></button>`)))
   html('process',buttons(STATIONS.map(s=>`<button data-st="${s.i}"><i><b>${s.no}</b></i><span>${s.name}</span><small></small></button>`)))
@@ -70,6 +82,7 @@ function size(){
   dirty=true
   scale=Math.min(innerWidth/1600,innerHeight/900)*(+$('uiSize').value/100)
   W=innerWidth/scale;H=innerHeight/scale
+  toggle($('ui'),'compactNav',W<1950)
   Object.assign($('ui').style,{width:W+'px',height:H+'px',transform:'scale('+scale+')'})
   rig?.resize();engine?.size()
 }
@@ -96,6 +109,28 @@ function refresh(){
   dirty=true
   syncClock()
   const s=state
+  const outdoors=s.campus>=0
+  toggle($('ui'),'in-campus',outdoors)
+  const dataButton=document.querySelector('[data-act="board"]')
+  text('siteToggle',outdoors?'返回总装':'厂区总览')
+  text('siteAngle',s.siteAngle?'区域全景':s.campus===0?'切换方向':s.campus===8?'计时门':'近景')
+  const brand=$('brand').querySelector('b')
+  const brandText=outdoors?'新能源整车工厂 ':'纯电总装车间 '
+  if(brand.firstChild.nodeValue!==brandText)brand.firstChild.nodeValue=brandText
+  $('brand').querySelector('small').textContent=outdoors?'良夜工业 · EV MANUFACTURING':'良夜工业 · EV FINAL ASSEMBLY'
+  dataButton.textContent=outdoors?'厂区数据':'数据看板'
+  document.querySelector('[data-act="roof"]').textContent=outdoors?'厂房外观':'屋架'
+  display('sitePanel',outdoors&&s.sitePanel)
+  if(outdoors){
+    if(s.sitePanel&&$('sitePanel').dataset.area!==String(s.campus)){
+      $('sitePanel').dataset.area=s.campus
+      html('sitePanel',panelTitle(s.campus))
+    }
+    $$('#campusnav button').forEach(el=>active(el,+el.dataset.sector===s.campus))
+    active($('siteAngle'),s.siteAngle)
+    active($('siteChase'),s.chase)
+    active(document.querySelector('[data-act="bird"]'),s.campus===0)
+  }
   if(!s.board)s.inspect=''
   toggle($('ui'),'has-board',s.board)
   toggle($('ui'),'isolated',s.single)
@@ -126,6 +161,7 @@ function refresh(){
   $$('[data-scenario]').forEach(el=>active(el,+el.dataset.scenario===s.scenario))
   $$('[data-view]').forEach(el=>active(el,el.dataset.view===s.view))
   $$('[data-act].switch').forEach(el=>active(el,s[el.dataset.act]))
+  if(outdoors)active(dataButton,s.sitePanel)
   $$('[data-layer]').forEach(el=>el.checked=s.show[el.dataset.layer])
   text('extra',s.single?(s.explode?'收拢拆分':'爆炸拆分'):'跟随工件')
   active($('extra'),s.explode||s.follow)
@@ -163,11 +199,21 @@ function updateStats(){
   }
   $('scrub').style.setProperty('--pct',100*Number($('scrub').value)/Number($('scrub').max)+'%')
   $('strip').lastElementChild.style.left=((s.hub?p:phase/TAKT)*100)+'%'
+  if(s.campus>=0){
+    const stats=siteStats(s,world.campus)
+    html('siteInfo',siteBar(stats))
+    const rows=$('sitePanel').querySelector('.siteRows')
+    if(s.sitePanel&&rows)rows.innerHTML=siteRows(stats.items)
+    for(const c of stats.connected){
+      world.campus.charging[c.n].pedestal.userData.paint=c.power>0?'#2bf5ac':'#ffbd30'
+    }
+  }
   if(s.board)showPanels(s,line,totals,rows,nodes)
 }
 
 function manual(){
-  if(state.tour||state.follow||state.view!=='3d'){
+  if(state.chase||state.tour||state.follow||state.view!=='3d'){
+    state.chase=false
     state.tour=false;state.follow=false;state.view='3d';refresh()
   }
 }
@@ -187,13 +233,27 @@ function clearMovement(){
   state.hubEnd=null
   state.view='3d'
 }
+function exitSite(){
+  if(state.campus<0)return
+  Object.assign(state,{campus:-1,chase:false,roof:false,board:state.previousBoard})
+}
+function area(index,angle=0,duration=1.45,keepTour=false){
+  if(index===4&&!keepTour){exitSite();setZone(0);state.board=true;return}
+  const s=state
+  if(!keepTour)clearMovement()
+  leaveLayers()
+  if(s.campus<0)s.previousBoard=s.board
+  Object.assign(s,{campus:index,siteAngle:angle,guide:false,single:false,focus:false,
+    view:'3d',roof:index===0,board:false,chase:false,follow:false})
+  rig.campus(index,angle,'3d',duration)
+}
 function setZone(index,duration){
-  clearMovement();leaveLayers()
+  exitSite();clearMovement();leaveLayers()
   Object.assign(state,{zone:index,focus:false,single:false,guide:false,roof:false})
   rig.zone(index,duration)
 }
 function station(i,l=state.selectedLine,duration){
-  clearMovement();leaveLayers()
+  exitSite();clearMovement();leaveLayers()
   if(i===5||i===3){state.torque=i===5?'wheel':'pack';state.axis=null}
   Object.assign(state,{selected:i,selectedLine:l,focus:true,chosen:true,roof:false})
   rig.station(i,l,state.single,duration)
@@ -238,6 +298,18 @@ async function act(key){
   const s=state
   if(key!=='clean')notice('')
   switch(key){
+    case 'campus':
+      if(s.campus<0)area(0)
+      else setZone(0)
+      break
+    case 'bird':area(0);break
+    case 'angle':area(s.campus,1-s.siteAngle,.97);break
+    case 'chase':
+      if(s.chase){area(8,1);break}
+      area(8,1)
+      s.chase=true
+      rig.chase(lapPoint(s.t+trackStart),0,true)
+      break
     case 'overview':case 'all':
       setZone(0);break
     case 'single':
@@ -284,12 +356,18 @@ async function act(key){
       }
       break
     case 'board':
+      if(s.campus>=0){s.sitePanel=!s.sitePanel;break}
       if(s.explode)leaveExplosion()
       leaveLayers();s.guide=false;s.board=!s.board
       if(s.single&&s.board&&!s.hub)rig.station(s.selected,s.selectedLine,true)
       break
     case 'tour':
       if(s.tour){s.tour=false;break}
+      if(s.campus>=0){
+        s.tour=s.playing=true;s.chase=false
+        s.tourIndex=-1;s.tourTime=0
+        break
+      }
       setZone(0)
       if(s.scenario){s.stops=command(s.t,s.stops,0).stops;syncClock()}
       s.playing=s.tour=true
@@ -300,6 +378,11 @@ async function act(key){
       s.board=false;station(s.selected);s.guide=true
       break
     case 'roof':
+      if(s.campus>=0){
+        s.tour=s.chase=false;s.roof=!s.roof
+        if(s.campus!==0)area(0,0,1.32),s.roof=true
+        break
+      }
       if(s.single||s.explode||s.hub)setZone(0)
       s.tour=false;s.roof=!s.roof;s.show[0]=s.roof
       if(s.roof&&!s.layers)rig.to([0,6.455,0],[58,55,92])
@@ -360,10 +443,11 @@ function interactions(){
     }
     closePop()
     if(d.act){act(d.act);return}
+    if(d.sector!==undefined)area(+d.sector)
     if(d.zone!==undefined)setZone(+d.zone)
     if(d.st!==undefined)station(+d.st)
     if(d.view){
-      state.view=d.view;state.tour=state.follow=state.hub=false;state.hubEnd=null
+      state.view=d.view;state.tour=state.follow=state.hub=state.chase=false;state.hubEnd=null
       rig.standard(d.view,state)
     }
     if(d.scenario!==undefined)scenario(+d.scenario)
@@ -404,10 +488,13 @@ function interactions(){
       closePop()
       if(state.inspect&&state.board){state.inspect='';refresh()}
       else if(state.clean)act('clean')
+      else if(state.campus>0)act('bird')
+      else if(state.campus===0)act('campus')
       else if(state.explode)act('extra')
       else if(state.hub)act('wheel')
       else if(state.single||state.focus||state.layers)act('overview')
     }
+    if(e.key==='0')act('campus')
     if(/^[1-8]$/.test(e.key)){station(+e.key-1);refresh()}
   })
   let start,clickTimer
@@ -415,6 +502,11 @@ function interactions(){
   canvas.addEventListener('pointerdown',e=>{closePop();start=[e.clientX,e.clientY]})
   canvas.addEventListener('pointerup',e=>{
     if(!start||e.button!==0||state.clean||state.layers||state.single||state.hub||Math.hypot(e.clientX-start[0],e.clientY-start[1])>5)return
+    if(state.campus>=0){
+      const sector=rig.pickCampus(e.clientX,e.clientY)
+      if(sector&&sector!==state.campus){area(sector);refresh()}
+      return
+    }
     const hit=rig.pick(e.clientX,e.clientY)
     if(hit){
       clearTimeout(clickTimer)
@@ -422,7 +514,7 @@ function interactions(){
     }
   })
   canvas.addEventListener('dblclick',e=>{
-    if(state.clean||state.layers||state.single||state.hub)return
+    if(state.campus>=0||state.clean||state.layers||state.single||state.hub)return
     clearTimeout(clickTimer)
     const hit=rig.pick(e.clientX,e.clientY)
     if(hit){
@@ -455,6 +547,11 @@ function markers(){
   const s=state
   const cell=world.cells[s.selectedLine][s.selected]
   $('leader').style.display='none'
+  for(let i=1;i<SECTORS.length;i++){
+    const tag=$('sector'+i)
+    if(s.campus!==0||s.view==='front'||s.view==='side')tag.hidden=true
+    else locate(world.campus.anchors[i],[0,0,0],tag)
+  }
   const fault=$('axisFault')
   fault.hidden=true
   if(s.scenario===1&&s.selectedLine===0&&s.selected===3&&s.focus&&!s.explode&&!s.layers){
@@ -477,7 +574,7 @@ function markers(){
     const el=$('tag'+st.i)
     const bad=s.scenario===1&&st.i===3
     const calib=s.scenario===2&&st.i===7
-    const show=!s.explode&&!s.layers&&(s.scenario||s.guide||s.follow)&&(!s.single||st.i===s.selected)
+    const show=s.campus<0&&!s.explode&&!s.layers&&(s.scenario||s.guide||s.follow)&&(!s.single||st.i===s.selected)
     if(!show||!s.scenario&&st.i!==s.selected){el.hidden=true;continue}
     const c=world.cells[s.selectedLine][st.i]
     locate(c.root,[0,0,s.focus&&s.selected===st.i?3.235:5.63],el,true)
@@ -498,7 +595,17 @@ function animate(now){
   if(s.hubEnd!==null&&s.t>=s.hubEnd){
     s.t=s.hubEnd;s.hubEnd=null;s.playing=false;refresh()
   }
-  if(s.tour){
+  if(s.tour&&s.campus>=0){
+    if(s.playing)s.tourTime+=dt
+    const i=Math.floor(s.tourTime/7)%PARK_TOUR.length
+    if(s.tourIndex!==i){
+      s.tourIndex=i
+      const j=PARK_TOUR[i]
+      area(j,0,1.7,true)
+      notice(sectorCode(j)+'  ·  '+SECTORS[j].name,false,1600)
+      refresh()
+    }
+  }else if(s.tour){
     if(s.playing)s.tourTime+=dt
     const i=Math.floor(s.tourTime/6)%tour.length
     if(s.tourIndex!==i){
@@ -528,6 +635,7 @@ function animate(now){
     }
   }
   const transition=exp!==(s.explode?1:0)||levels.some(v=>v!==(s.split?1:0))
+  if(s.chase)rig.chase(lapPoint(s.t+trackStart),dt,dragging||!s.playing)
   rig.update(dt,s.tour&&s.playing)
   if(!dirty&&!transition&&!s.playing&&!rig.isMoving&&lastPaint===s.t){
     requestAnimationFrame(animate)

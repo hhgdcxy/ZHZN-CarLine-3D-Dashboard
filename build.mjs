@@ -15,7 +15,7 @@ for(const file of readdirSync('assets').filter(n=>n.endsWith('.glb'))){
 const js='globalThis.EV04_FILES='+JSON.stringify(assets)+';\n'+bundle.outputFiles[0].text
 const page=read('src/screen.html')
   .replace('<!doctype html>',()=>`<!doctype html>\n<!-- Three.js\n${read('node_modules/three/LICENSE').trim()}\n-->`)
-  .replace('/*STYLES*/',()=>read('src/screen.css')+'\n'+read('src/telemetry.css'))
+  .replace('/*STYLES*/',()=>read('src/screen.css')+'\n'+read('src/telemetry.css')+'\n'+read('src/campus.css'))
   .replace('/*APP*/',()=>js.replace(/<\/script/ig,'<\\/script'))
   .replace(/\r\n/g,'\n').replace(/[ \t]+$/gm,'')
 writeFileSync('index.html',page)
