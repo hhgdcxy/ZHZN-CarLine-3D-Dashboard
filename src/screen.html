@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#202327">
+<title>纯电总装车间 · 三电合装与智驾看板</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Crect width='40' height='40' rx='8' fill='%23ffce13'/%3E%3Cpath d='M10 29V11l8 18V11l9 18V11' stroke='%23111920' fill='none' stroke-width='3'/%3E%3C/svg%3E">
+<style>/*STYLES*/</style>
+</head>
+<body>
+<canvas id="plant" aria-label="可旋转缩放的双线纯电总装车间"></canvas>
+<div id="shade"></div>
+<div id="ui" class="has-board">
+  <svg id="leader" hidden><path></path></svg><div id="tags"><button id="axisFault" data-inspect="torque" hidden>#07　111.2 N·m</button></div>
+  <section id="board" aria-label="实时数据看板">
+    <div id="title"><h1>纯电总装车间 · 三电合装与智驾看板</h1><small>800V EV FINAL ASSEMBLY OPERATIONS</small></div>
+    <div class="clock"><span id="clockLabel">A 线 · 仿真</span><strong id="wallClock">10:41:48</strong></div>
+    <div id="kpis">
+      <div><span>本班下线</span><b id="output">125</b> 台</div>
+      <div><span>在制电车</span><b id="wip">8</b> 台</div>
+      <div title="最近 10 台下线的平均间隔，含停线"><span>近 10 台节拍</span><b id="cycleTime">75</b> 秒</div>
+      <div><span>一次通过率</span><b id="yield">98.4</b> %</div>
+    </div>
+    <aside class="column leftcol">
+      <section class="panel status">
+        <header><h2>工位运行</h2><span id="production">转序倒计时</span>
+          <div class="miniTabs" aria-label="切换产线"><button data-boardline="0" title="显示 A 线数据">A</button><button data-boardline="1" title="显示 B 线数据">B</button></div>
+        </header>
+        <div id="rows"></div>
+      </section>
+      <section class="panel insulation">
+        <header><h2>800V 绝缘检测</h2><button class="more" data-inspect="electric" title="按车号查看最近 14 台绝缘记录">EL-70 记录 ›</button></header>
+        <div class="megohm"><strong id="resistance">—</strong> MΩ <span id="isoCar"></span><b id="isoResult"></b></div>
+        <svg viewBox="0 0 300 59" preserveAspectRatio="none" aria-label="最近 14 台车的实测模拟值">
+          <defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffce32" stop-opacity=".39"/><stop offset="1" stop-color="#ffce32" stop-opacity="0"/></linearGradient></defs>
+          <path d="M0 6 H300 M0 29 H300 M0 54 H300" stroke="#fff" opacity=".16" stroke-dasharray="3 5"/>
+          <path id="area" fill="url(#fill)"/><path id="trace" fill="none" stroke="#ffd437" stroke-width="2.1"/>
+          <g id="samples"></g>
+        </svg>
+        <div class="chartFoot"><span>近 14 台</span><span id="isoMin"></span><span>下限 500 MΩ</span></div>
+      </section>
+      <section class="panel plan">
+        <header><h2>班次进度</h2><button class="more" data-inspect="production" id="shiftPlan" title="查看班次和下线记录">班次详情 ›</button></header>
+        <div class="attain"><span id="planCount"></span><b id="planDelta"></b></div>
+        <div class="pace"><i></i><em></em></div>
+      </section>
+      <section class="panel metricDetails" id="leftDetail" hidden></section>
+    </aside>
+    <aside class="column rightcol">
+      <section class="panel equipment">
+        <header><h2>设备综合效率</h2><button class="more" data-inspect="oee" id="uph" title="查看 OEE 的计算指标和停线损失">OEE 明细 ›</button></header>
+        <div class="eff"><div class="gauge"><div id="dial"></div><strong id="oee">—</strong><em>OEE %</em></div>
+          <div><p>开动率<strong id="availability"></strong></p><p>性能效率<strong id="performance"></strong></p><p>质量率<strong id="qualityRate"></strong></p></div>
+        </div>
+      </section>
+      <section class="panel torque">
+        <header><h2>拧紧扭矩</h2><div class="miniTabs"><button data-torque="pack" title="CH-40 合装扭矩">电池 16</button><button data-torque="wheel" title="FN-60 轮毂扭矩">轮毂 20</button></div></header>
+        <div class="axisTitle"><span id="torqueCar"></span><span id="torqueLimits"></span></div>
+        <div id="bars" aria-label="拧紧轴相对目标值的偏差"></div>
+        <div class="axisFoot"><span id="worst"></span><button data-inspect="torque" id="axles" title="逐轴查看实际扭矩与偏差"></button></div>
+      </section>
+      <section class="panel events"><header><h2>生产事件</h2><span id="eventLine">A 线</span></header><div id="events"></div></section>
+      <section class="panel metricDetails" id="rightDetail" hidden></section>
+    </aside>
+    <nav id="process" aria-label="工位流转"></nav>
+  </section>
+  <section id="top">
+    <button class="white brand" id="brand" title="车间信息和操作说明" aria-expanded="false">
+      <svg viewBox="0 0 40 40"><rect width="40" height="40" rx="7" fill="#ffcc14"/><path d="M12 29V10l6 20V10l7 20V10 M28 22l3 9" fill="none" stroke="#21242a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span><b>纯电总装车间 <i></i></b><small>良夜工业 · EV FINAL ASSEMBLY</small></span>
+    </button>
+    <nav id="tools" class="white">
+      <button class="dark" data-act="overview">整线总览</button>
+      <button class="switch" data-act="tour">导演巡游</button>
+      <button class="switch" data-act="roof">屋架</button>
+      <button class="switch" data-act="layers">车间分层</button>
+      <button class="switch" data-act="guide">工艺说明</button>
+      <button class="switch on" data-act="board">数据看板</button>
+      <label class="q">画质<select id="quality" aria-label="画质"><option value="2">精细</option><option value="1">均衡</option><option value="0">流畅</option></select></label>
+      <button data-act="full" title="切换全屏 (F)" aria-label="全屏"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+    </nav>
+    <div class="subnav">
+      <button class="white" id="stations" aria-expanded="false"><span>☰ 工位</span><span id="stationName"></span><span class="plus">＋</span></button>
+      <nav id="zones" class="white" aria-label="车间分区"></nav>
+    </div>
+    <div id="menu" class="white pop" hidden><div id="lineChoice"><button data-line="0">A 线 · 主装</button><button data-line="1">B 线 · 并行</button></div><div id="choices"></div></div>
+    <div id="about" class="white pop" hidden>
+      <h3>纯电总装车间</h3><label class="uiSize">界面缩放 <input type="range" id="uiSize" min="70" max="100" value="81" aria-label="界面缩放"><output id="uiZoom">81%</output></label><p>172 米双线厂房 · 24 台机械臂<br>每条线 8 个工位，节拍 75 秒。看板使用模拟数据，按所选产线显示。</p>
+      <dl><dt>左键拖动</dt><dd>旋转车间</dd><dt>右键拖动</dt><dd>平移视角</dd><dt>滚轮</dt><dd>缩放</dd><dt>双击工位</dt><dd>进入单机</dd><dt>空格</dt><dd>暂停或播放</dd><dt>F / H</dt><dd>全屏 / 纯净</dd></dl>
+    </div>
+  </section>
+  <div id="hubControls" class="white" hidden>
+    <button data-act="wheel" id="hubView">轮毂特写</button><button data-act="replay" id="hubReplay">重播拧紧</button><span id="hubStatus"></span>
+  </div>
+  <div id="layerPanel" class="white" hidden>
+    <h3>车间分层 <button data-act="layers" title="关闭">×</button></h3>
+    <div id="layers"></div>
+    <button class="accent" data-act="splitAll">四层展开</button>
+  </div>
+  <div id="guideCard" class="white" hidden></div>
+  <div id="details" class="white" hidden></div>
+  <div id="alerts" hidden></div>
+  <section id="dock" class="white">
+    <div id="controls">
+      <div class="set">
+        <button data-act="all">整线</button>
+        <button data-act="single">单机</button>
+        <button data-act="extra" id="extra">跟随工件</button>
+      </div>
+      <div class="set">
+        <button data-view="3d">3D</button><button data-view="front">主视</button><button data-view="side">侧视</button><button data-view="top">俯视</button>
+      </div>
+      <div class="set playback">
+        <select id="speed" aria-label="演示速度"><option value=".5">0.5× 速度</option><option value="1">1× 速度</option><option value="2">2× 速度</option><option value="4" selected>4× 速度</option><option value="8">8× 速度</option></select>
+        <button id="play" data-act="play">Ⅱ 暂停</button><span id="playstate">播放中</span>
+      </div>
+      <div class="set">
+        <button data-scenario="0">标准工况</button><button data-scenario="1">扭矩告警</button><button data-scenario="2">智驾复标</button>
+      </div>
+      <div class="set">
+        <button data-act="clean">纯净</button><button data-act="reset">复位</button>
+      </div>
+      <div class="elapsed">演示时钟 <b id="elapsed">00:01:48</b></div>
+    </div>
+    <input id="scrub" type="range" min="0" max="1200" step=".1" value="108" aria-label="拖动演示时间">
+    <div id="info"><span>电车 <b id="vehicle">EV-001001</b></span><span>进度 <b id="work">涂装车身入线</b></span><span>在制 <b id="count">8台</b></span><span>下线 <b id="done">1台</b></span><span>节拍 <b>75s</b></span></div>
+    <div id="strip"></div>
+  </section>
+  <button id="restore" class="white" data-act="clean" hidden>退出纯净</button>
+</div>
+<div id="loader"><div><b>纯电总装车间</b><div class="loadTrack"><i></i></div><span>加载车间与设备模型…</span></div></div>
+<script>/*APP*/</script>
+</body>
+</html>

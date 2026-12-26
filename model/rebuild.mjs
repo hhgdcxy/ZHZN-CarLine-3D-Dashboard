@@ -1,0 +1,49 @@
+// Build a self-contained Python job for Blender --background from the same model sources used by MCP.
+// Separate subprocess steps are deliberate: every group of models has its own local definitions.
+import {existsSync,readFileSync,writeFileSync,mkdirSync} from 'node:fs'
+import {resolve} from 'node:path'
+import {spawnSync} from 'node:child_process'
+import './snapshot.mjs'
+import './hub-motion.mjs'
+
+const sets=[
+  ['profiles','vehicle'],['machines'],['structure'],['facilities'],['extras'],
+  ['precision','wheeldetail'],['precision','cradle'],['precision','mechdetail'],
+  ['precision','profiles','cardetail'],['precision','powertrain'],['precision','interior'],
+  ['precision','inspection'],['precision','linetools'],['precision','marriage'],['precision','hall_detail']
+]
+const read=n=>readFileSync('model/'+n+'.py','utf8')
+const root=resolve('.').replaceAll('\\','/')
+const font=process.env.EV04_FONT||'C:/Windows/Fonts/msyhbd.ttc'
+const out=resolve('dist/build-ev04.py')
+for(const d of ['dist','preview','assets'])mkdirSync(d,{recursive:true})
+let code=`import bpy, json, os
+if not bpy.app.background:
+    raise RuntimeError('Use Blender --background --factory-startup')
+BASE = ${JSON.stringify(root)}
+FONTFILE = ${JSON.stringify(font)}
+if not os.path.exists(FONTFILE):
+    raise FileNotFoundError('Set EV04_FONT to a Chinese TTF/TTC font before running npm run model:prepare')
+`
+for(const files of sets){
+  const body=['base',...files].map(read).join('\n')
+  const name='generate_'+files.at(-1)
+  code+='\ndef '+name+'():\n'+body.split(/\r?\n/).map(line=>'    '+line).join('\n')+'\n'+name+'()\n'
+}
+code+='\nplacements, signs, stationNames=json.loads(r\'\'\''+readFileSync('model/pose.json','utf8')+'\'\'\')\n'+read('assemble')
+code+='\nmotion=json.loads(r\'\'\''+readFileSync('model/hub-motion.json','utf8')+'\'\'\')\n'+read('motion')
+code+='\n'+read('catalog')
+code+=`
+bpy.context.window.scene=master
+master.render.filepath='//preview/Blender.png'
+bpy.ops.wm.save_as_mainfile(filepath=BASE+'/纯电总装车间.blend',compress=True,relative_remap=False)
+`
+writeFileSync(out,code)
+console.log('Blender job: '+out)
+if(process.argv.includes('--run')){
+  if(!existsSync(font))throw Error('Set EV04_FONT to a Chinese TTF/TTC font.')
+  const result=spawnSync(process.env.BLENDER_BIN||'blender',
+    ['--background','--factory-startup','--python-exit-code','1','--python',out],{stdio:'inherit'})
+  if(result.error)throw result.error
+  process.exitCode=result.status??1
+}

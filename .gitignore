@@ -1,0 +1,17 @@
+node_modules/
+*.blend[0-9]*
+*.blend@
+*.tmp
+*.log
+*.local
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+__pycache__/
+model/pose.json
+model/hub-motion.json
+preview/archive/
+dist/
+.env
+.env.*

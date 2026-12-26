@@ -1,0 +1,565 @@
+import {fastening,hubRange,hubSteps} from './fastening.js'
+import {Vector3} from 'three'
+import {readAssets,createRenderer} from './render.js'
+import {createRig} from './camera.js'
+import {createLayout,LINES} from './layout.js'
+import {STATIONS,ZONES,DETAILS,TAKT,clock,serial,clamp,ease} from './simulation.js'
+import {productionTime,holdAt,command,lineAt,lineTotals,stationReading,shiftCSV,stamp} from './telemetry.js'
+import {showPanels} from './panels.js'
+const $=id=>document.getElementById(id)
+const $$=q=>Array.from(document.querySelectorAll(q))
+const text=(id,s)=>{const n=$(id);if(n.textContent!==String(s))n.textContent=s}
+const html=(id,s)=>$(id).innerHTML=s
+const toggle=(el,cls,value)=>el.classList.toggle(cls,!!value)
+const active=(el,yes)=>{toggle(el,'on',yes);el.setAttribute('aria-pressed',String(!!yes))}
+const display=(id,yes)=>$(id).hidden=!yes
+const defaults=()=>({t:108,speed:4,playing:true,scenario:0,selected:0,selectedLine:0,
+  board:true,zone:0,view:'3d',single:false,focus:false,roof:false,layers:false,tour:false,guide:false,
+  split:false,show:[true,true,true,true],clean:false,explode:false,detail:'Pack',follow:false,
+  hub:false,hubEnd:null,stops:[],torque:'pack',inspect:'',axis:null,tourTime:0,tourIndex:-1,chosen:false,hold:null})
+const state=defaults()
+let world,rig,engine,scale=1,W,H,dirty=true,lastPaint=-1
+let exp=0,levels=[0,0,0,0],lastUI=0,priorPlay=true,selectedPart='',last=0,dragging=false
+const buttons=arr=>arr.join('')
+const rows=[],nodes=[]
+let noticeTimeout,noticeEnd
+function notice(msg,bad=false,ms=2600){
+  clearTimeout(noticeTimeout);clearTimeout(noticeEnd)
+  display('alerts',!!msg)
+  text('alerts',msg)
+  toggle($('alerts'),'warning',bad)
+  $('alerts').classList.remove('fade')
+  noticeTimeout=setTimeout(()=>{
+    $('alerts').classList.add('fade')
+    noticeEnd=setTimeout(()=>display('alerts',false),350)
+  },ms)
+}
+function syncClock(){
+  state.hold=productionTime(state.t,state.stops)
+  state.scenario=holdAt(state.t,state.stops)?.type||0
+}
+function downloadReport(){
+  const line=lineAt(state.t,state.stops,state.selectedLine)
+  const url=URL.createObjectURL(new Blob([shiftCSV(line)],{type:'text/csv;charset=utf-8'}))
+  const a=document.createElement('a')
+  a.href=url
+  a.download='总装仿真_'+(line.line?'B':'A')+'线_'+stamp(state.t).replaceAll(':','')+'.csv'
+  document.body.appendChild(a);a.click();a.remove()
+  setTimeout(()=>URL.revokeObjectURL(url),2000)
+}
+function build(){
+  html('rows',buttons(STATIONS.map(s=>`<button data-st="${s.i}" title="${s.code} · 查看该工位"><span>${s.no} ${s.name}</span><strong></strong><em></em><i></i></button>`)))
+  html('choices',buttons(STATIONS.map(s=>`<button data-st="${s.i}"><code>${s.code}</code>${s.name}<span>›</span></button>`)))
+  html('process',buttons(STATIONS.map(s=>`<button data-st="${s.i}"><i><b>${s.no}</b></i><span>${s.name}</span><small></small></button>`)))
+  html('zones',buttons(ZONES.map((z,i)=>`<button data-zone="${i}">${z}</button>`)))
+  html('layers',buttons(['屋架与照明','墙体与门窗','高架与物流','主装设备'].map((s,i)=>`<label><input type="checkbox" data-layer="${i}">${s}</label>`)))
+  rows.push(...$$('#rows button'));nodes.push(...$$('#process button'))
+  for(const st of STATIONS){
+    const b=document.createElement('button')
+    b.id='tag'+st.i;b.dataset.st=st.i;b.className='tag';b.hidden=true
+    b.innerHTML=st.code+' · '+st.name+'<span>RUNNING</span>'
+    $('tags').appendChild(b)
+  }
+  for(const [key,details] of Object.entries(DETAILS)){
+    const b=document.createElement('button')
+    b.id='dot'+key;b.dataset.part=key;b.title=details[0];b.className='dot';b.hidden=true
+    b.setAttribute('aria-label',details[0]);$('tags').appendChild(b)
+  }
+}
+function size(){
+  dirty=true
+  scale=Math.min(innerWidth/1600,innerHeight/900)*(+$('uiSize').value/100)
+  W=innerWidth/scale;H=innerHeight/scale
+  Object.assign($('ui').style,{width:W+'px',height:H+'px',transform:'scale('+scale+')'})
+  rig?.resize();engine?.size()
+}
+function closePop(){
+  display('menu',false);display('about',false)
+  $('brand').setAttribute('aria-expanded','false')
+  $('stations').setAttribute('aria-expanded','false')
+}
+function showMenu(id,trigger){
+  const open=$(id).hidden
+  closePop()
+  display(id,open)
+  $(trigger).setAttribute('aria-expanded',String(open))
+}
+function setDetail(force=false){
+  const key=state.detail
+  display('details',state.explode&&!!key)
+  if(!key||!state.explode||(!force&&selectedPart===key))return
+  selectedPart=key
+  const [title,info,...stats]=DETAILS[key]
+  html('details',`<button class="close" data-act="closePart" aria-label="关闭部件信息">×</button><small>部件信息</small><h3>${title}</h3><p>${info}</p><dl>${stats.map(pair=>{const [a,b]=pair.split('|');return '<dt>'+a+'</dt><dd>'+b+'</dd>'}).join('')}</dl><small>纯电总装结构示意 · 参数为演示设定</small>`)
+}
+function refresh(){
+  dirty=true
+  syncClock()
+  const s=state
+  if(!s.board)s.inspect=''
+  toggle($('ui'),'has-board',s.board)
+  toggle($('ui'),'isolated',s.single)
+  toggle($('ui'),'clean',s.clean)
+  toggle($('shade'),'off',!s.board||s.clean)
+  display('restore',s.clean)
+  display('layerPanel',s.layers)
+  display('guideCard',s.guide)
+  display('hubControls',s.selected===5&&(s.single||s.focus)&&!s.guide&&!s.explode&&!s.tour&&!s.follow&&!s.layers)
+  text('hubView',s.hub?'退出特写':'轮毂特写')
+  active($('hubView'),s.hub)
+  const strip=$('strip')
+  if(Boolean(strip.dataset.local)!==s.hub||!strip.children.length){
+    if(s.hub)strip.dataset.local='1'
+    else delete strip.dataset.local
+    strip.innerHTML=(s.hub?hubSteps.map(([title,start,end],i)=>
+      '<span style="flex:'+(i===0?end:i===hubSteps.length-1?1-start:end-start)+'">'+title+'</span>').join(''):
+      '<span>移交</span><span>RFID锁止</span><span>拆门 / 座舱 / 电池合装 / 四轮 / 标定</span><span>扭矩复核</span><span>待序</span>')+'<i></i>'
+  }
+  $('scrub').setAttribute('aria-label',s.hub?'拖动轮毂拧紧进度':'拖动演示时间')
+  $('scrub').step=s.hub?'.01':'.1'
+  const st=STATIONS[s.selected]
+  text('stationName',(s.selectedLine?'B · ':'')+st.code+' '+st.name)
+  $$('#choices button, #rows button').forEach(el=>el.setAttribute('aria-current',String(+el.dataset.st===s.selected)))
+  $$('#choices button').forEach(el=>active(el,+el.dataset.st===s.selected))
+  $$('[data-line]').forEach(el=>active(el,+el.dataset.line===s.selectedLine))
+  $$('[data-zone]').forEach(el=>active(el,!s.focus&&+el.dataset.zone===s.zone))
+  $$('[data-scenario]').forEach(el=>active(el,+el.dataset.scenario===s.scenario))
+  $$('[data-view]').forEach(el=>active(el,el.dataset.view===s.view))
+  $$('[data-act].switch').forEach(el=>active(el,s[el.dataset.act]))
+  $$('[data-layer]').forEach(el=>el.checked=s.show[el.dataset.layer])
+  text('extra',s.single?(s.explode?'收拢拆分':'爆炸拆分'):'跟随工件')
+  active($('extra'),s.explode||s.follow)
+  active(document.querySelector('[data-act="all"]'),!s.single)
+  active(document.querySelector('[data-act="single"]'),s.single)
+  document.querySelector('[data-act="splitAll"]').textContent=s.split?'合拢车间':'四层展开'
+  text('play',s.playing?'Ⅱ 暂停':'▶ 播放')
+  text('playstate',s.playing?'播放中':s.explode?'已拆分':'已暂停')
+  toggle($('playstate'),'stop',!s.playing)
+  $('speed').value=String(s.speed)
+  $('speed').disabled=$('play').disabled=$('scrub').disabled=s.explode
+  if(s.guide){
+    html('guideCard',`<h3>${st.code} · ${st.name}<button data-act="guide" aria-label="关闭工艺说明">×</button></h3><p>${st.info}</p><div class="step">${st.no} / 08 <button data-st="${(st.i+1)%8}">下一工位 →</button></div>`)
+  }
+  setDetail()
+  updateStats()
+}
+function updateStats(){
+  const s=state
+  const line=lineAt(s.t,s.stops,s.selectedLine)
+  const totals=lineTotals(line)
+  const reading=stationReading(line,s.selected)
+  const {phase,p,hold}=line
+  const status=s.hub?fastening(p).label:reading.label
+  if(s.selected===5)text('hubStatus',status)
+  const st=STATIONS[s.selected]
+  text('elapsed',clock(s.t));text('vehicle',serial(line,s.selected,s.selectedLine))
+  text('count',line.wip+' 台');text('done',totals.total+' 台')
+  text('work',s.explode?'已暂停 · 查看部件':hold?(line.fault?'CH-40 · #07 轴偏低':'QA-80 · 前视复标')+' · 联锁中':st.name+' · '+status)
+  if(!dragging){
+    const max=Math.max(1200,(Math.floor(s.t/1200)+1)*1200)
+    const [start,end]=s.hub?s.hubRange:[0,max]
+    $('scrub').max=(end-start).toFixed(2)
+    $('scrub').value=(s.t-start).toFixed(2)
+  }
+  $('scrub').style.setProperty('--pct',100*Number($('scrub').value)/Number($('scrub').max)+'%')
+  $('strip').lastElementChild.style.left=((s.hub?p:phase/TAKT)*100)+'%'
+  if(s.board)showPanels(s,line,totals,rows,nodes)
+}
+
+function manual(){
+  if(state.tour||state.follow||state.view!=='3d'){
+    state.tour=false;state.follow=false;state.view='3d';refresh()
+  }
+}
+function leaveExplosion(){
+  if(!state.explode)return
+  state.explode=false;state.playing=priorPlay
+  selectedPart=''
+}
+function leaveLayers(){
+  if(!state.layers)return
+  state.layers=state.split=state.roof=false
+  state.show=[true,true,true,true]
+}
+function clearMovement(){
+  leaveExplosion()
+  state.tour=state.follow=state.hub=false
+  state.hubEnd=null
+  state.view='3d'
+}
+function setZone(index,duration){
+  clearMovement();leaveLayers()
+  Object.assign(state,{zone:index,focus:false,single:false,guide:false,roof:false})
+  rig.zone(index,duration)
+}
+function station(i,l=state.selectedLine,duration){
+  clearMovement();leaveLayers()
+  if(i===5||i===3){state.torque=i===5?'wheel':'pack';state.axis=null}
+  Object.assign(state,{selected:i,selectedLine:l,focus:true,chosen:true,roof:false})
+  rig.station(i,l,state.single,duration)
+}
+function scenario(index){
+  clearMovement();leaveLayers()
+  const s=state
+  const prior=s.scenario
+  const next=command(s.t,s.stops,index)
+  s.t=next.t;s.stops=next.stops;s.roof=false
+  s.inspect='';s.axis=null
+  syncClock()
+  if(index){
+    station(index===1?3:7,0)
+    notice(index===1?'CH-40  ·  #07 低扭矩，A 线联锁':'QA-80  ·  前视相机复标中',index===1)
+  }else{
+    if(!s.single&&!prior)setZone(0)
+    else station(s.selected)
+    if(prior)notice('复核通过  ·  已恢复标准工况')
+  }
+}
+function beginFollow(){
+  const s=state
+  s.follow=true;s.tour=s.hub=false;s.hubEnd=null;s.view='3d'
+  const line=lineAt(s.t,s.stops,s.selectedLine)
+  s.followCycle=line.cycle;s.followStart=s.selected
+  rig.follow(STATIONS[s.selected].x+line.travel*10,1.788,-LINES[s.selectedLine],true)
+}
+function toggleExplode(){
+  const s=state
+  if(s.explode){
+    leaveExplosion()
+    rig.station(s.selected,s.selectedLine,true)
+  }else{
+    s.hub=false;s.hubEnd=null
+    priorPlay=s.playing
+    Object.assign(s,{playing:false,explode:true,board:false,guide:false,detail:'Pack',view:'3d'})
+    rig.explode(s.selected,s.selectedLine)
+  }
+}
+async function act(key){
+  const s=state
+  if(key!=='clean')notice('')
+  switch(key){
+    case 'overview':case 'all':
+      setZone(0);break
+    case 'single':
+      clearMovement()
+      s.single=true;s.board=false
+      station(s.chosen?s.selected:3)
+      break
+    case 'wheel':case 'replay':{
+      if(s.hub&&key==='wheel'){station(5);break}
+      if(s.scenario&&!s.selectedLine)scenario(0)
+      s.board=false;s.hub=true;s.view='3d';s.focus=true
+      const paused=s.t-productionTime(s.t,s.stops,s.selectedLine)
+      let [start,end]=hubRange(s.t-paused,s.selectedLine).map(t=>t+paused)
+      if(!s.selectedLine){
+        const lastStop=s.stops.filter(h=>h.end!==null&&h.end<=s.t).at(-1)
+        if(lastStop&&lastStop.end>=start){start+=TAKT;end+=TAKT}
+      }
+      s.hubRange=[start,end]
+      if(key==='replay'||s.t<start||s.t>=end){
+        s.t=start
+        s.playing=true
+      }
+      s.hubEnd=end
+      rig.wheel(s.selectedLine)
+      break
+    }
+    case 'extra':
+      if(s.single)toggleExplode()
+      else if(s.follow)s.follow=false
+      else{
+        leaveLayers()
+        if(s.scenario)scenario(0)
+        beginFollow()
+      }
+      break
+    case 'play':
+      if(!s.explode){
+        if(s.hub&&!s.playing){
+          const [start,end]=s.hubRange
+          if(s.t>=end-.001)s.t=start
+          s.hubEnd=end
+        }
+        s.playing=!s.playing
+      }
+      break
+    case 'board':
+      if(s.explode)leaveExplosion()
+      leaveLayers();s.guide=false;s.board=!s.board
+      if(s.single&&s.board&&!s.hub)rig.station(s.selected,s.selectedLine,true)
+      break
+    case 'tour':
+      if(s.tour){s.tour=false;break}
+      setZone(0)
+      if(s.scenario){s.stops=command(s.t,s.stops,0).stops;syncClock()}
+      s.playing=s.tour=true
+      s.tourIndex=-1;s.tourTime=0
+      break
+    case 'guide':
+      if(s.guide){s.guide=false;break}
+      s.board=false;station(s.selected);s.guide=true
+      break
+    case 'roof':
+      if(s.single||s.explode||s.hub)setZone(0)
+      s.tour=false;s.roof=!s.roof;s.show[0]=s.roof
+      if(s.roof&&!s.layers)rig.to([0,6.455,0],[58,55,92])
+      if(!s.roof&&!s.layers)rig.standard('3d',s)
+      break
+    case 'layers':
+      if(!s.layers){
+        setZone(0);s.board=false;s.layers=true
+        s.show=[s.roof,true,true,true]
+        rig.to([0,2,0],[52,66,99],1.2)
+      }else{leaveLayers();setZone(0)}
+      break
+    case 'splitAll':
+      s.split=!s.split
+      s.roof=s.split
+      s.show=[s.split,true,true,true]
+      if(s.split)rig.to([0,20,0],[55,62,138],1.15)
+      else rig.to([0,2,0],[52,66,99])
+      break
+    case 'full':
+      try{
+        if(!document.fullscreenElement)await document.documentElement.requestFullscreen()
+        else await document.exitFullscreen()
+      }catch{notice('当前窗口不支持网页全屏，可在浏览器中按 F11。')}
+      break
+    case 'download':downloadReport();break
+    case 'clean':s.clean=!s.clean;break
+    case 'closePart':s.detail=null;break
+    case 'reset':
+      Object.assign(s,defaults());rig.zone(0)
+      break
+  }
+  refresh()
+}
+function interactions(){
+  $('ui').addEventListener('click',e=>{
+    const b=e.target.closest('button')
+    if(!b)return
+    if(b.id==='stations'){showMenu('menu','stations');return}
+    if(b.id==='brand'){showMenu('about','brand');return}
+    const d=b.dataset
+    if(d.inspect!==undefined||d.axis!==undefined){
+      if(b.id==='axisFault'){state.board=true;state.torque='pack'}
+      state.inspect=d.inspect??'torque'
+      state.axis=d.axis===undefined?null:+d.axis
+      refresh();return
+    }
+    if(d.torque!==undefined){state.torque=d.torque;state.axis=null;refresh();return}
+    if(d.boardline!==undefined){
+      const l=+d.boardline
+      if(state.single||state.focus)station(state.selected,l)
+      else state.selectedLine=l
+      refresh();return
+    }
+    if(d.line!==undefined){
+      const l=+d.line
+      station(state.selected,l);refresh();return
+    }
+    closePop()
+    if(d.act){act(d.act);return}
+    if(d.zone!==undefined)setZone(+d.zone)
+    if(d.st!==undefined)station(+d.st)
+    if(d.view){
+      state.view=d.view;state.tour=state.follow=state.hub=false;state.hubEnd=null
+      rig.standard(d.view,state)
+    }
+    if(d.scenario!==undefined)scenario(+d.scenario)
+    if(d.part){state.detail=d.part;setDetail(true)}
+    refresh()
+  })
+  $('layers').addEventListener('change',e=>{
+    const i=+e.target.dataset.layer
+    state.show[i]=e.target.checked
+    if(i===0)state.roof=e.target.checked
+    refresh()
+  })
+  $('quality').onchange=e=>{engine.size(+e.target.value);dirty=true}
+  $('uiSize').oninput=e=>{text('uiZoom',e.target.value+'%');size()}
+  $('speed').onchange=e=>{state.speed=+e.target.value;refresh()}
+  $('scrub').addEventListener('input',e=>{
+    if(state.hub){
+      const [start,end]=state.hubRange
+      state.t=clamp(start+Number(e.target.value),start,end)
+      state.hubEnd=end
+    }else{
+      state.t=Number(e.target.value)
+      state.hubEnd=null
+    }
+    state.tour=state.follow=false
+    syncClock()
+    refresh()
+  })
+  $('scrub').onpointerdown=()=>dragging=true
+  window.addEventListener('pointerup',()=>{if(dragging){dragging=false;refresh()}})
+  window.addEventListener('pointercancel',()=>dragging=false)
+  document.addEventListener('keydown',e=>{
+    if((e.target.matches('input,select')&&!['Space','Escape'].includes(e.code))||e.ctrlKey||e.metaKey||e.altKey)return
+    if(e.code==='Space'){e.preventDefault();act('play')}
+    if(e.code==='KeyF')act('full')
+    if(e.code==='KeyH')act('clean')
+    if(e.key==='Escape'){
+      closePop()
+      if(state.inspect&&state.board){state.inspect='';refresh()}
+      else if(state.clean)act('clean')
+      else if(state.explode)act('extra')
+      else if(state.hub)act('wheel')
+      else if(state.single||state.focus||state.layers)act('overview')
+    }
+    if(/^[1-8]$/.test(e.key)){station(+e.key-1);refresh()}
+  })
+  let start,clickTimer
+  const canvas=$('plant')
+  canvas.addEventListener('pointerdown',e=>{closePop();start=[e.clientX,e.clientY]})
+  canvas.addEventListener('pointerup',e=>{
+    if(!start||e.button!==0||state.clean||state.layers||state.single||state.hub||Math.hypot(e.clientX-start[0],e.clientY-start[1])>5)return
+    const hit=rig.pick(e.clientX,e.clientY)
+    if(hit){
+      clearTimeout(clickTimer)
+      clickTimer=setTimeout(()=>{if(!state.single){station(hit.i,hit.l);refresh()}},188)
+    }
+  })
+  canvas.addEventListener('dblclick',e=>{
+    if(state.clean||state.layers||state.single||state.hub)return
+    clearTimeout(clickTimer)
+    const hit=rig.pick(e.clientX,e.clientY)
+    if(hit){
+      state.single=true;state.board=false
+      station(hit.i,hit.l)
+      refresh()
+    }
+  })
+  canvas.addEventListener('contextmenu',e=>e.preventDefault())
+  document.addEventListener('visibilitychange',()=>{last=0})
+  window.addEventListener('resize',size)
+}
+const offset={
+  Pack:[-.24,-.59,.26],Shield:[-.682,-.709,.104],Cooler:[.991,-.45,.173],
+  DriveF:[1.47,-.113,.48],DriveR:[-1.47,-.207,.436],Wheel:[0,.125,0],
+  Glass:[.013,0,1.514],Cockpit:[.74,-.15,.915],Shell:[1.657,-.692,.766],
+  Seats:[-.66,-.406,1.052],Door:[-.681,-.878,.761]
+}
+const point=new Vector3()
+function locate(o,coords,el,safe=false){
+  point.fromArray(coords).applyMatrix4(o.matrixWorld).project(rig.camera)
+  const x=(point.x+1)*W*.5, y=(1-point.y)*H*.5
+  const left=state.board?462:100,top=state.board?286:110
+  const cull=point.z>1||point.z<-1||x<0||x>W||y<0||y>H||
+    safe&&(x<left||x>W-left||y<top||y>H-(state.board?296:150))
+  el.hidden=cull
+  if(!cull)el.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-50%)'
+}
+function markers(){
+  const s=state
+  const cell=world.cells[s.selectedLine][s.selected]
+  $('leader').style.display='none'
+  const fault=$('axisFault')
+  fault.hidden=true
+  if(s.scenario===1&&s.selectedLine===0&&s.selected===3&&s.focus&&!s.explode&&!s.layers){
+    locate(cell.packTools[6],[0,0,-.056],fault,true)
+  }
+  for(let [key,coords] of Object.entries(offset)){
+    const el=$('dot'+key)
+    if(!s.explode||exp<.85){el.hidden=true;continue}
+    const anchor=cell.car.anchors[key]
+    locate(anchor,coords,el)
+    toggle(el,'active',s.detail===key)
+    if(s.explode&&key===s.detail&&!el.hidden){
+      const px=(1+point.x)*W/2,py=(1-point.y)*H/2
+      const cx=$('details').offsetLeft,cy=H*.433-69
+      $('leader').removeAttribute('hidden');$('leader').style.display='block'
+      $('leader').firstElementChild.setAttribute('d','M'+px+' '+py+' L'+(cx-70)+' '+cy+' H'+cx)
+    }
+  }
+  for(const st of STATIONS){
+    const el=$('tag'+st.i)
+    const bad=s.scenario===1&&st.i===3
+    const calib=s.scenario===2&&st.i===7
+    const show=!s.explode&&!s.layers&&(s.scenario||s.guide||s.follow)&&(!s.single||st.i===s.selected)
+    if(!show||!s.scenario&&st.i!==s.selected){el.hidden=true;continue}
+    const c=world.cells[s.selectedLine][st.i]
+    locate(c.root,[0,0,s.focus&&s.selected===st.i?3.235:5.63],el,true)
+    toggle(el,'alarm',bad);toggle(el,'blue',calib||st.i===6)
+    const status=bad?'TORQUE FAULT':calib?'ADAS CALIB':st.i===6?'800V EOL':'RUNNING'
+    if(el.firstElementChild.textContent!==status)el.firstElementChild.textContent=status
+  }
+}
+const tour=[['zone',0],['zone',1],['st',0],['st',1],['st',2],['st',3],['st',4],['st',5],['st',6],['st',7],['zone',2],['zone',3],['zone',4],['zone',5],['zone',6],['zone',7]]
+function animate(now){
+  const dt=last?Math.min(.24,(now-last)/1000):0
+  last=now
+  const s=state
+  if(s.playing&&!dragging)s.t+=dt*s.speed
+  const priorMode=s.scenario
+  syncClock()
+  if(priorMode!==s.scenario)refresh()
+  if(s.hubEnd!==null&&s.t>=s.hubEnd){
+    s.t=s.hubEnd;s.hubEnd=null;s.playing=false;refresh()
+  }
+  if(s.tour){
+    if(s.playing)s.tourTime+=dt
+    const i=Math.floor(s.tourTime/6)%tour.length
+    if(s.tourIndex!==i){
+      s.tourIndex=i
+      const [kind,j]=tour[i]
+      s.focus=kind==='st'
+      if(s.focus){
+        s.selected=j;s.chosen=true
+        rig.station(j,s.selectedLine,false,1.53)
+        notice(STATIONS[j].code+'  ·  '+STATIONS[j].name,false,1900)
+      }else{
+        s.zone=j;rig.zone(j,1.74)
+        notice(ZONES[j],false,1700)
+      }
+      refresh()
+    }
+  }
+  if(s.follow){
+    const line=lineAt(s.t,s.stops,s.selectedLine)
+    const i=s.followStart+line.cycle-s.followCycle
+    if(i<8){
+      if(s.selected!==i){s.selected=i;refresh()}
+      rig.follow(STATIONS[i].x+line.travel*10,1.788,-LINES[s.selectedLine])
+    }else{
+      s.follow=false;rig.station(7,s.selectedLine)
+      notice('本车已完成总装并下线');refresh()
+    }
+  }
+  const transition=exp!==(s.explode?1:0)||levels.some(v=>v!==(s.split?1:0))
+  rig.update(dt,s.tour&&s.playing)
+  if(!dirty&&!transition&&!s.playing&&!rig.isMoving&&lastPaint===s.t){
+    requestAnimationFrame(animate)
+    return
+  }
+  exp=clamp(exp+(s.explode?1:-1)*dt*1.34)
+  levels=levels.map((n,i)=>clamp(n+(s.split?1:-1)*dt*(1+.112*i)))
+  world.update(s.t,{...s,explode:ease(exp),levels:levels.map(ease),roofOn:s.roof})
+  if(s.layers){
+    world.walls.visible=s.show[1]
+    world.log.visible=world.rails.visible=s.show[2]
+    world.arms.visible=s.show[3]
+  }
+  engine.draw(rig.camera,s.t,rig.orbit.target)
+  dirty=false;lastPaint=s.t
+  if(!s.clean)markers()
+  if(now-lastUI>114){updateStats();lastUI=now}
+  requestAnimationFrame(animate)
+}
+async function start(){
+  build();size()
+  const assets=await readAssets()
+  world=createLayout()
+  rig=createRig($('plant'),manual)
+  rig.orbit.addEventListener('change',()=>{dirty=true})
+  engine=createRenderer($('plant'),world,assets)
+  interactions();refresh()
+  animate(performance.now())
+  $('loader').style.opacity=0
+  setTimeout(()=>display('loader',false),430)
+}
+start().catch(e=>{
+  console.error(e)
+  document.querySelector('#loader span').textContent='场景加载失败，请用支持 WebGL 2 的 Chrome 或 Edge 打开。'+e.message
+})

@@ -1,0 +1,117 @@
+/* Both data rails fit the 900px logical canvas. Details replace a rail in place. */
+.column{--teal:#6eecdc;--ok:#7cecc0;--muted:#c1ced5;--red:#ff8c83;--rule:#f5fbff26;--num:"Bahnschrift","Consolas",monospace;height:588px;gap:11px;font-variant-numeric:tabular-nums}
+#ui .column .panel{background:linear-gradient(112deg,#151c22df,#151b21d6 74%,#10161ddb)}
+.panel header{min-height:39px;height:39px;padding:0 12px;gap:8px}
+.panel h2{font-size:17px;letter-spacing:.25px;white-space:nowrap}
+.panel h2:before{height:15px;margin-right:10px}
+.panel header span{font-size:13px}
+.panel button{border-radius:4px;padding:0;font-size:14px;line-height:1.25}
+.panel button:hover,#process button:hover{background:#fff2}
+.panel button.more{margin-left:auto;font-size:13.5px;color:#dce8ee;padding:4px 2px}
+.miniTabs{display:flex;align-items:center;border:1px solid #f1f9ff2e;padding:2px;border-radius:5px;gap:2px;margin-left:auto;background:#090d1133}
+.miniTabs button{padding:3px 7px;color:#e7eef1;min-width:27px;font-size:13px;line-height:16px}
+.miniTabs button.picked{background:#ffcf26;color:#151a21;font-weight:700;box-shadow:none}
+.panel .good{color:var(--ok)}
+.panel .bad{color:var(--red)!important}
+.panel .warn{color:#ffd767!important}
+.panel .dim{color:var(--muted)}
+.status{height:309px}
+.status .miniTabs{margin-left:2px}
+#rows{height:calc(100% - 39px);display:grid;grid-template-rows:repeat(8,1fr);padding:5px 12px 9px}
+#rows button{--tint:var(--sun);position:relative;border-radius:2px;display:flex;align-items:center;gap:4px;text-align:left;padding:0 0 4px 17px}
+#rows button[data-focus="1"]{background:linear-gradient(90deg,#fff0,#fff1)}
+#rows button span{font-size:15px;letter-spacing:.07px}
+#rows button:before{content:"";position:absolute;width:7px;height:7px;background:#75edff;box-shadow:0 0 8px #55deff;left:2px;transform:rotate(45deg)}
+#rows button strong{font-weight:600;font-size:14px;color:var(--tint);margin-left:auto}
+#rows button em{font:14px var(--num);width:34px;text-align:right;color:#ecf0f2}
+#rows button i{position:absolute;left:17px;right:1px;height:3px;bottom:2px;mask:repeating-linear-gradient(90deg,#000 0 7px,transparent 7px 10px);background:linear-gradient(to right,var(--tint) var(--progress),#ffffff28 var(--progress))}
+#rows .done{--tint:var(--ok)}
+#rows .done em{color:var(--ok)}
+#rows .ready,#rows .hold{--tint:#cad2d6}
+#rows .move{--tint:#76dcea}
+#rows .alarm{--tint:var(--red);background:#ff37331a}
+#rows button:not(.work):before{background:var(--tint);box-shadow:none}
+.insulation{height:157px}
+.megohm{padding:4px 13px 0;font:14px var(--num);display:flex;gap:7px;align-items:baseline}
+.megohm strong{font-size:31px;line-height:35px}
+#isoCar{font-size:14px;color:#e4edf1;margin-left:auto}
+#isoResult{font:600 14px "Microsoft YaHei",sans-serif;color:var(--ok)}
+.insulation svg{height:53px;position:absolute;bottom:24px;left:13px;width:calc(100% - 26px);overflow:visible}
+#trace{filter:drop-shadow(0 2px 3px #ffcd175c)}
+#samples circle:hover{r:5;fill:white}
+.chartFoot{display:flex;justify-content:space-between;position:absolute;inset:auto 14px 7px;font-size:13px;color:#d1dcde}
+.plan{height:100px}
+.attain{display:flex;align-items:center;justify-content:space-between;margin:8px 15px 0;font-size:15px}
+.attain b{font-size:14px;color:var(--ok)}
+.pace{height:6px;position:relative;margin:11px 16px 0;background:#fff2;border-radius:2px}
+.pace i{position:absolute;left:0;top:0;height:100%;background:linear-gradient(90deg,#d9aa20,#ffdc56);border-radius:2px}
+.pace em{position:absolute;top:-4px;height:14px;width:3px;background:#f4ffff}
+.equipment{height:157px}
+.eff{height:115px;gap:17px;padding:0 15px}
+.gauge{width:96px;height:96px}
+.gauge strong{font-size:24px}
+.gauge em{font-size:12px}
+.eff>div+div{flex:1}
+.eff p{display:flex;align-items:center;justify-content:space-between;color:#d8e0e3;line-height:33px;font-size:15px}
+.eff p+p{border-top:1px dashed var(--rule)}
+.eff p strong{color:white;font:600 17px var(--num)}
+.torque{height:185px}
+.axisTitle,.axisFoot{display:flex;align-items:center;justify-content:space-between;padding:0 13px;font-size:14px;height:32px}
+.axisTitle{color:var(--muted)}
+.axisTitle span+span{font:14px var(--num);color:#e9f2f6}
+.axisFoot{height:34px;border-top:1px solid var(--rule)}
+.axisFoot span{font-size:13.5px}
+#axles{color:var(--teal);font-weight:600}
+#bars{position:relative;display:flex;gap:2px;margin:0 12px 4px;height:70px;background:linear-gradient(transparent 3px,#fff2 3px 4px,transparent 4px 25px,#ffffff5c 25px 26px,transparent 26px 47px,#fff2 47px 48px,transparent 48px)}
+#bars button{position:relative;flex:1;min-width:0;border-radius:0;display:flex;align-items:flex-end;justify-content:center;font:12px/17px var(--num);color:#e4ecef}
+#bars button:before{content:"";position:absolute;inset:3px 0 22px;background:#ffffff09}
+#bars button i{position:absolute;width:63%;background:linear-gradient(#ffe891,#f6b720);border-radius:1.5px;box-shadow:0 0 9px #eab52342}
+#bars button.low i{background:var(--red);box-shadow:0 0 10px #ff504388}
+#bars button.low{color:var(--red)}
+#bars.wheels button:nth-child(5n):not(:last-child){margin-right:5px}
+#bars.wheels span{font-size:13px}
+.events{height:224px}
+#events{padding:5px 9px 2px 12px;height:calc(100% - 42px);overflow:auto;scrollbar-width:thin;scrollbar-color:#dfe8ea55 transparent}
+#events button{display:grid;grid-template-columns:62px 43px 1fr;gap:4px;align-items:center;height:29px;white-space:nowrap;text-align:left;font-size:13.5px;width:100%;border-bottom:1px solid #ffffff13;border-radius:0}
+#events time{font:13px var(--num);color:#c8d0d4}
+#events b{font:600 13px var(--num);color:var(--teal)}
+#events button span{overflow:hidden;text-overflow:ellipsis}
+#events button.alarm,#events .alarm b{color:var(--red)}
+#events button.flow b{color:#8fd1ff}
+#events .retry b{color:var(--sun)}
+.column.readingOpen>.panel:not(.metricDetails){visibility:hidden;pointer-events:none}
+.metricDetails{position:absolute;inset:0;display:flex;flex-direction:column;z-index:3}
+.metricDetails header{flex-shrink:0}
+.metricDetails .dismiss{font:24px/26px Arial;margin-left:auto;width:29px;height:29px}
+.mBody{flex:1;overflow:auto;scrollbar-width:thin;scrollbar-color:#e7f0f844 transparent;padding:0 14px 8px}
+.reading{display:block;font-size:14px;margin:12px 0 9px}
+.reading span{display:block;color:#d1dbe1}
+.reading b{display:inline-block;color:var(--sun);font:600 30px/38px var(--num);margin-right:5px}
+.mPair{display:flex;align-items:center;justify-content:space-between;height:35px;font-size:15px;border-bottom:1px dashed var(--rule)}
+.mPair span{color:#d0dadd}
+.mRow{display:grid;grid-template-columns:23% 34% 20% 23%;align-items:center;height:27px;font:14px var(--num);border-bottom:1px solid #ffffff0f;white-space:nowrap}
+.mRow>*:nth-child(n+3){text-align:right}
+.mRow>span:last-child{font-size:13px}
+.mRow.mHead{position:sticky;top:0;color:#e6eff3;background:#364047;padding:2px 0;font-size:13px;z-index:1}
+.mRow.focusAxis,.mRow:hover{background:#ffcc181a}
+.mRow.fail{background:#fe352321;color:var(--red)}
+.mNote,.definition{padding:11px 14px 15px;border-top:1px solid var(--rule);color:#d1dbdd;font-size:14px;line-height:1.6}
+.definition{padding:11px 0;border:0}
+.panel button.csv{background:#f9cd38;color:#201a0f;width:calc(100% - 28px);margin:7px 14px 13px;height:36px;flex-shrink:0;font-weight:700}
+.panel button.csv:hover{background:#ffdc63}
+
+.metricDetails[data-kind="electric"] .mRow{height:23px}
+.metricDetails[data-kind="torque"] .mRow{height:21px}
+.metricDetails[data-kind="torque"][data-tool="wheel"] .mRow{height:19px}
+.metricDetails[data-kind="torque"] .reading{margin:7px 0 4px}
+.metricDetails[data-kind="torque"] .mPair{height:29px}
+.metricDetails[data-kind="torque"] .mNote{padding:8px 14px 12px}
+.metricDetails[data-kind="production"] .mRow{height:21px}
+.metricDetails[data-kind="production"] .mPair{height:28px}
+.metricDetails[data-kind="production"] .reading{margin:8px 0 6px}
+#controls .elapsed b{font-variant-numeric:tabular-nums}
+
+#axisFault{color:#fff3f1;font:600 14px/28px Consolas,monospace;background:#942519ed;border-radius:5px;padding:0 9px;border:1px solid #ffc0a4;box-shadow:0 2px 9px #3b101449;margin-top:50px}
+#axisFault:before,#axisFault:after{position:absolute;content:"";left:50%;transform:translateX(-50%);background:#ff543a}
+#axisFault:before{top:-36px;height:36px;width:2px}
+#axisFault:after{top:-43px;width:10px;height:10px;border:2px solid white;border-radius:50%;box-shadow:0 0 8px #ff3e00}
