@@ -4,9 +4,28 @@
 
 [观看单车工艺演示 · 45 秒 · MP4 · 1080p](preview/EV00_0001-1349.mp4)　·　[查看五轴轮毂特写 · 14 秒](preview/FN60_0001-0428.mp4)　·　[下载 Blender 源文件](纯电总装车间.blend)
 
-**直接体验**　[下载单文件大屏](https://raw.githubusercontent.com/hhgdcxy/ZHZN-CarLine-3D-Dashboard/main/index.html) 并保存为 `index.html`，或下载仓库 ZIP 后解压，用近期版本的 Chrome 或 Edge 打开 [index.html](index.html)。模型和脚本已内嵌，支持断网运行。无需安装 Blender 或 Node.js。页面需要 WebGL 2 和浏览器的 gzip 解压支持。
+**直接体验**　[下载单文件大屏](https://raw.githubusercontent.com/hhgdcxy/ZHZN-CarLine-3D-Dashboard/feature/factory-model-detail/index.html) 并保存为 `index.html`，或下载仓库 ZIP 后解压，用近期版本的 Chrome 或 Edge 打开 [index.html](index.html)。模型和脚本已内嵌，支持断网运行。无需安装 Blender 或 Node.js。页面需要 WebGL 2 和浏览器的 gzip 解压支持。
 
 ![新能源整车厂区鸟瞰，Blender 渲染](preview/Campus.png)
+
+## 整车精检
+
+在总装或厂区顶部点「整车精检」，也可按 `I`。精检期间生产仿真暂停。点「返回大屏」或按 `Esc`，回到原先的工位、镜头和播放状态。启动本机服务后可[直接打开精检](http://127.0.0.1:4276/#studio)，离线版也支持在地址后加 `#studio`。
+
+![整车精检棚拍，前灯透镜、车身漆面、轮组和座舱](preview/EV04.webp)
+
+点底栏、按数字键或用左右方向键切换视角。左键拖动观察，滚轮缩放，点「复位」恢复当前机位。「环绕」和空格键可以开启或停止自动旋转，座舱视角只支持手动观察。前视和后视可切换六种车漆，选色只影响精检车辆。
+
+| 按键 / Blender 相机 | 观察位置 | 可见细节 |
+| --- | --- | --- |
+| `1` / 17 | [前视](preview/EV04.webp) | 矩阵灯组、保险杠曲面、侧向感知相机 |
+| `2` / 18 | [后视](preview/Rear.webp) | 贯穿式分段尾灯、后扰流板、右后充电口 |
+| `3` / 19 | [轮组](preview/Wheel.webp) | 轮胎花纹、模压胎字、五孔轮辋、刹车盘和卡钳 |
+| `4` / 20 | [座舱](preview/Cockpit.webp) | 仪表、中控、方向盘、踏板和出风口，车机内容为示意 |
+| `5` / 21 | [座椅](preview/Seats.webp) | 隐藏车门和玻璃，检查缝线、头枕、安全带、滑轨和调节开关 |
+| `6` / 22 | [三电](preview/Power.webp) | 仅保留底盘相关部件，可查看前后电驱、高压线束、8 个电池模组及制动结构 |
+
+精检、总装和近景车场共用同一套模型。网页按距离切换 11 个轻量模型，靠近时再显示胎纹、紧固件、线束和接口。工位动作和车色由生产仿真统一驱动。
 
 ## 厂区鸟瞰大屏
 
@@ -20,7 +39,7 @@
 | 左中 · 车间运行 | 切换 A、B 线可看压机滑块距闭模点、焊点数、喷涂覆盖率、出库台高度和总装下线倒计时。点一行进入对应区域。 |
 | 左下 · 最近下线 | 按仿真下线时间合并两线的最近四辆车。点击车号查看扭矩、绝缘、复检记录，可导出单车 CSV。 |
 | 右上 · 光伏与充电 | 切换近 1 或 6 小时曲线。移动指针或聚焦图表后按左右键回看具体时刻。两条曲线共用千瓦刻度，充电负荷只统计车场充电枪。 |
-| 右中 · 补能车场 | 两排共 40 个枪位，青色表示正在充电，黄色表示达到本轮目标，空框表示空闲。点选枪位固定电量、功率和剩余时间，再点一次取消。 |
+| 右中 · 补能车场 | 两排共 40 个枪位，青色表示正在充电，黄色表示达到本轮目标，空框表示空闲。点选枪位持续查看该枪的电量、功率和剩余时间，再点一次取消。点该面板右上角的「定位」打开所选接口或空桩近景，可查看本轮已充电量。 |
 | 右下 · 库存与发运 | 按模型中的库位、待发车位和轿运车装载位显示占用数量与容量。点击可进入对应区域。 |
 
 两侧面板和分区标记会随窗口、视角与界面缩放调整。用右上方「厂区数据」收起或展开看板。鸟瞰、分区详情和总装看板分别记住本次打开期间的显示设置。底栏显示物流车、道闸和 T-01 试车读数。
@@ -34,14 +53,14 @@
 | 01 冲压车间 | 两条线共 6 台压机。观察开卷、落料、闭模和开模送料，查看滑块位置与剩余时间。[渲染图](preview/Press.png) |
 | 02 焊装车间 | 6 组单元，24 台机械臂。每把焊钳对准 7 个门槛焊点，合拢电极后通电。[渲染图](preview/Weld.png) |
 | 03 涂装车间 | 两条线依次经过表面处理、色漆喷房和检查光廊。车身面漆随喷头位置变化。[渲染图](preview/Paint.png) |
-| 04 双线总装 | 172 米厂房，A、B 两线各有 8 个工位。可切换单机、跟随工件、查看报表。 |
+| 04 双线总装 | 172 米厂房，A、B 两线各有 8 个工位。可切换单机、跟随工件、查看报表。[巡检人员](preview/Operator.webp) · [厂内物流](preview/Forklift.webp) |
 | 05 车身缓存 | 三层货架共 72 个库位，两台堆垛机和两条出库输送线。[渲染图](preview/Buffer.png) |
-| 06 补能车场 | 100 个待发车位、40 个充电位。33 辆车接枪，平均电量与功率按车汇总。 |
-| 07 装车发运 | 3 辆双层轿运车共 18 个装载位，当前装载 16 辆。 |
-| 08 试车环道 | 四辆测试车分内外圈行驶。「跟车试驾」跟随 T-01 看直道加速和弯道减速。单圈里程约为 707 和 733 米。 |
-| 09 能源中心 | 冷却水站、储能柜及屋顶与车棚光伏。124 组阵列共 2,480 块组件，按每块 550 W 计算装机容量。 |
+| 06 补能车场 | 100 个待发车位、40 个充电位。33 辆车接枪，平均电量与功率按车汇总。[充电接口](preview/Charge.webp) · [空闲充电桩](preview/Pedestal.webp) |
+| 07 装车发运 | 3 辆双层轿运车共 18 个装载位，当前装载 16 辆。[轿运车近景](preview/Dispatch.webp) |
+| 08 试车环道 | 四辆测试车分内外圈行驶。「跟车试驾」跟随 T-01 看直道加速和弯道减速。单圈里程约为 707 和 733 米。[测试站](preview/Track.webp) |
+| 09 能源中心 | 冷却水站、储能柜及屋顶与车棚光伏。124 组阵列共 2,480 块组件，按每块 550 W 计算装机容量。[光伏阵列](preview/Solar.webp) · [冷却与储能](preview/Utilities.webp) |
 
-八段高架连廊连接车间，园区道路上有双向物流车辆和感应道闸。车场库存是示例快照。充电功率取决于单车电量与充电曲线，光伏出力按演示时钟计算，不含实测天气和电网数据。
+八段高架连廊连接车间，园区道路上有双向物流车辆和[感应道闸](preview/Gate.webp)。车场库存是示例快照。充电桩上的状态灯、枪头灯环和桩屏读数与看板使用同一仿真时钟。空闲位显示「等待接入」，接枪车按 100 kWh 演示容量计算，电量达到 70% 后逐步降功率，84% 结束本轮。光伏出力按演示时钟计算，不含实测天气和电网数据。
 
 ## 跟踪同一辆车
 
@@ -74,6 +93,7 @@
 | 左键拖动 / 右键拖动 / 滚轮 | 旋转 / 平移 / 缩放 |
 | 单击工位 / 双击工位 | 聚焦 / 独立查看工位 |
 | `0` | 切换厂区和总装车间 |
+| `I` | 进入或退出整车精检，精检中用 `1` 至 `6` 切换视角 |
 | `1` 至 `8` | 跳转到当前产线的对应工位 |
 | `Space` / `F` / `H` | 暂停或继续 / 全屏 / 纯净画面 |
 | `Esc` | 逐级退出明细、追溯、拆分、特写或工位 |
@@ -125,15 +145,17 @@ npm run dev
 | `src/aerial.js`、`src/aerial.css`、`src/sitePanel.js` | 全厂看板、双线汇总、功率历史和分区读数 |
 | `src/aerialLayout.js` | 鸟瞰镜头取景和建筑标记避让 |
 | `src/flow.js`、`src/trace.js` | 跨车间车序、滑橇交接、单车追溯时间窗口和节点控制 |
-| `src/routes.js`、`src/sitePanel.js`、`src/campus.css` | 车辆轨迹、分区数据、页眉与厂区界面 |
+| `src/routes.js`、`src/charging.js`、`src/sitePanel.js`、`src/campus.css` | 车辆轨迹、充电曲线、分区数据及厂区界面 |
 | `src/layout.js`、`src/fastening.js` | 车间布置、装配动作、机械臂逆运动学、五轴拧紧 |
 | `src/simulation.js`、`src/telemetry.js` | 工艺、班次、测量、联锁、报表 |
 | `src/main.js`、`src/panels.js`、`src/screen.*`、`src/telemetry.css` | 控制状态、HTML 和看板 |
 | `src/render.js`、`src/materials.js`、`src/camera.js` | 实例化渲染、远近细节、材质和镜头 |
-| `assets/*.glb` | 由 Blender 导出的分组模型 |
+| `src/studio.js`、`src/studio.css` | 整车精检、环境光、换色和视角切换 |
+| `assets/*.glb` | 24 个由 Blender 导出的模型库，包含近景零件和远景简化模型 |
 | `model/` | Blender 建模脚本、装配快照和关键帧生成 |
+| `model/studio.py`、`model/distance.py` | 精检摄影棚、相机和远景模型。以 `D_` 开头的零件补充近景细节，`L_` 开头的模型用于远景替换 |
 | `model/sequence.mjs`、`model/sequence.py` | 采样网页工艺动作，生成可编辑的原生动画和分镜 |
-| `model/verify.py`、`model/render.py` | 验证已保存的动画、批量渲染视频 |
+| `model/verify.py`、`model/stills.py`、`model/render.py` | 验证已保存的动画、批量渲染静帧和视频 |
 | `test/` | 工具对位、托架间隙、合装孔位、车号连续性、报表联锁、焊点接触、环道和补能测试 |
 
 ## Blender 源工程
@@ -142,12 +164,13 @@ npm run dev
 
 | 场景 | 用途 |
 | --- | --- |
-| `新能源整车厂区 · 00` | 全厂外观，08 号鸟瞰相机以及补能、试车和能源中心的相机 |
+| `新能源整车厂区 · 00` | 全厂外观，08 号鸟瞰，13 至 15 号补能、环道和能源中心，25 至 30 号发运、充电接口、光伏、测试站、门岗和空闲桩 |
 | `工艺剖视 · 01–05` | 移除五座厂房的外壳，09 至 12 号相机查看冲压、焊装、喷涂和缓存，16 号相机看全厂 |
-| `纯电总装车间 · 04` | 01 至 07 号相机查看整线、合装、锁付和电池分装 |
+| `纯电总装车间 · 04` | 01 至 07 号相机查看整线、合装、锁付和电池分装，23、24 号相机查看巡检和物流 |
+| `整车精检 · EV 04` | 时间轴第 1 至 6 帧依次切换 17 至 22 号相机，视角顺序与网页相同。场景内有弧幕和柔光箱，第 4 帧拍摄驾驶舱时自动补光 |
 | `工艺联动 · 单车追溯` | EV-001028 的 7 段动作，1 至 1,349 帧，30 fps，18 个相机切换点 |
 | `FN-60 · 轮毂拧紧动画` | 1 至 428 帧原生关键帧，时间轴有操作阶段标记 |
-| `EV04 - Final Assembly` | 共享零部件模型库 |
+| `EV04 - Final Assembly` | 178 个共享零部件对象，按装配关系排布 |
 
 网页由 JavaScript 实时驱动。厂区和总装的 Blender 场景为同一时刻的静态布局。在两个动画场景中按小键盘 `0` 切入相机视角，再按空格播放。成片按观察动作的需要压缩了等待和移送时间。各段起始帧如下。
 
@@ -157,14 +180,30 @@ npm run dev
 
 ### 验证和渲染现有源工程
 
-使用 Blender 5.3.1，设置本机可执行文件的路径。第一条命令检查六个项目场景、相机切换和两个动画中的套筒对位。第二条命令用 EEVEE 输出无声的 H.264 视频，默认画幅 1920×1080，30 fps。两条命令都不会改写源工程。
+使用 Blender 5.3.1，先设置本机可执行文件的路径。Windows 商店版若已把启动器加入 PATH，可将下面的路径改为 `blender-launcher.exe`。验证脚本会在重新打开的工程中检查 7 个场景、6 个精检机位的显隐、追溯分镜和两段动画的锁付动作。验证和渲染命令都不会改写源工程。
 
 ```powershell
 $env:BLENDER_BIN = 'C:\Path\To\blender.exe'
-& $env:BLENDER_BIN --background '.\纯电总装车间.blend' --python-exit-code 1 --python '.\model\verify.py'
+$project = '.\纯电总装车间.blend'
+& $env:BLENDER_BIN --background $project --python-exit-code 1 --python '.\model\verify.py'
+
+# 省略 -- 及其后的机位名可输出全部静帧
+$env:EV04_STILL_DIR = (Join-Path (Get-Location) 'dist\stills')
+& $env:BLENDER_BIN --background $project --python-exit-code 1 --python '.\model\stills.py' -- Campus Blender CH40 FN60 Charge
+# 在支持 OptiX 的显卡上渲染精检棚拍，可改用 CPU 或省略此变量使用 EEVEE
+$env:EV04_STUDIO_DEVICE = 'OPTIX'
+$env:EV04_SAMPLES = '108'
+& $env:BLENDER_BIN --background $project --python-exit-code 1 --python '.\model\stills.py' -- EV04 Rear Wheel Cockpit Seats Power
+
+# EEVEE 输出无声 H.264，FN60 为 720p，EV00 为 1080p，均为 30 fps
 $env:EV04_VIDEO_DIR = (Join-Path (Get-Location) 'dist\film')
-& $env:BLENDER_BIN --background '.\纯电总装车间.blend' --python-exit-code 1 --python '.\model\render.py'
+$env:EV04_SAMPLES = '16'
+& $env:BLENDER_BIN --background $project --python-exit-code 1 --python '.\model\render.py' -- FN60 EV00
 ```
+
+原有 9 个机位保留 PNG 文件，新增 15 张精检和设备预览使用 WebP。需要无损静帧时，在渲染前设置 `$env:EV04_STILL_FORMAT = 'PNG'`。`EV04_PERCENT` 调整静帧分辨率百分比，默认 100。更多静帧名见 [stills.py](model/stills.py) 中的 `shots`。视频可以单独指定 `FN60` 或 `EV00`。省略输出目录时，渲染文件保存在 `preview/`，会覆盖同名文件。
+
+`npm test` 直接读取导出的 GLB，检查轮胎与轮拱余量、套筒和轮辋间隙、左右卡钳、充电口对位、40 个枪位的相机与车棚间隙、远景模型边界及 6 个精检视角之间的 36 种切换。Blender 另对锁付接合区间逐帧检查，每帧匹配 4 个车轮共 20 对套筒与螺栓。轮毂片第 202–341 帧和追溯片第 1,064–1,143 帧共计 4,400 对，分别校验中心距离、相对轴向和六角相位。结果反映数字模型的几何一致性。
 
 ### 从头重建
 
@@ -177,6 +216,6 @@ npm run model:build
 npm run build
 ```
 
-也可以运行 `npm run model:prepare`，再执行 `blender --background --factory-startup --python-exit-code 1 --python dist/build-ev04.py`。生成脚本包含本机绝对路径，请在运行机器上重新生成。字体只在重建时需要，标牌已转换为网格。当前工程由本机 Blender 5.3.1 制作。使用 Blender 4.5.3 LTS 可在独立副本中从源码重建对应版本的工程，再运行验证和渲染命令。
+也可以运行 `npm run model:prepare`，再执行 `blender --background --factory-startup --python-exit-code 1 --python dist/build-ev04.py`。生成脚本包含本机绝对路径，请在运行机器上重新生成。字体只在重建时需要，标牌已转换为网格。当前工程由本机 Blender 5.3.1 制作。其他版本请在工程副本上重建并运行验证。
 
 交互和车间风格参考[良夜理论局的演示视频](https://www.douyin.com/video/7710264430763789606)。模型、动画和仿真逻辑按画面重新制作，未取得原工程或真实产线数据。网页包含 Three.js，许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

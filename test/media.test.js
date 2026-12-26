@@ -49,5 +49,42 @@ test('Local README links resolve and the offline page embeds its models',async()
     assert.equal(Buffer.compare(Buffer.from(buffer),readFileSync('assets/'+name)),0,name)
   }
   assert.doesNotMatch(html,/<script\b[^>]*\bsrc=|<link\b[^>]*\brel="stylesheet"/i)
-  assert.match(html.split('<script>')[0],/\sid="vinTrace"/)
+  const controls=html.split('<script>')[0]
+  for(const id of ['vinTrace','studioOpen','studioShots','studioFinish','studioClose','plugMap']){
+    assert.ok(controls.includes('id="'+id+'"'),id)
+  }
+})
+
+test('The linked Blender gallery contains complete full-HD PNG and WebP stills',()=>{
+  const doc=readFileSync('README.md','utf8')
+  const paths=new Set(Array.from(doc.matchAll(/\]\((preview\/[^)]+\.(?:png|webp))\)/g),m=>m[1]))
+  assert.ok(paths.size>=24)
+  for(const path of paths){
+    const b=readFileSync(path)
+    let w,h
+    if(path.endsWith('.png')){
+      assert.equal(b.toString('hex',0,8),'89504e470d0a1a0a',path)
+      assert.equal(b.toString('ascii',b.length-8,b.length-4),'IEND',path)
+      w=b.readUInt32BE(16)
+      h=b.readUInt32BE(20)
+    }else{
+      assert.equal(b.toString('ascii',0,4),'RIFF',path)
+      assert.equal(b.readUInt32LE(4)+8,b.length,path)
+      assert.equal(b.toString('ascii',8,12),'WEBP',path)
+      const kind=b.toString('ascii',12,16)
+      if(kind==='VP8X'){
+        w=b.readUIntLE(24,3)+1
+        h=b.readUIntLE(27,3)+1
+      }else if(kind==='VP8L'){
+        const bits=b.readUInt32LE(21)
+        w=(bits&16383)+1
+        h=((bits>>>14)&16383)+1
+      }else{
+        assert.equal(kind,'VP8 ',path)
+        w=b.readUInt16LE(26)&16383
+        h=b.readUInt16LE(28)&16383
+      }
+    }
+    assert.deepEqual([w,h],[1920,1080],path)
+  }
 })
