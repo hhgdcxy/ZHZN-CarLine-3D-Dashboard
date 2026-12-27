@@ -17,6 +17,25 @@ for name in ['EV04 - Final Assembly', '纯电总装车间 · 04', '工艺剖视 
     if not name.startswith('EV04'):
         check(scene.camera and scene.camera.type == 'CAMERA', name + ' needs a camera')
     print(name, len(scene.objects), 'objects')
+# Evaluate the target scene before reading matrices. Inactive scenes may
+# still contain the identity matrix for every instance until the first update.
+def unique_instances(scene,frame):
+    bpy.context.window.scene=scene
+    scene.frame_set(frame)
+    bpy.context.view_layer.update()
+    seen={}
+    for ob in scene.objects:
+        if ob.type!='MESH' or ob.hide_render:
+            continue
+        key=(ob.data.name,tuple(round(v,5) for row in ob.matrix_world for v in row))
+        if key in seen:
+            raise ValueError(f'{scene.name} duplicate mesh placement: {ob.name} and {seen[key]}')
+        seen[key]=ob.name
+    print(scene.name,frame,len(seen),'visible mesh placements, no duplicates')
+
+unique_instances(scenes['新能源整车厂区 · 00'],1)
+unique_instances(scenes['工艺剖视 · 七区联线'],1)
+unique_instances(scenes['分区工艺 · 双线与物流'],2331)
 # Verify each numbered camera used by the gallery, including the tool-side
 # close-up and both charger states. Check the actual saved mesh links and
 # world transforms, not just the object names in the generated scene plan.

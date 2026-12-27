@@ -3,7 +3,7 @@
 import {existsSync,readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {spawnSync} from 'node:child_process'
-import {chargeShot} from '../src/campusPlan.js'
+import {chargeShot,SECTORS} from '../src/campusPlan.js'
 import './snapshot.mjs'
 import './hub-motion.mjs'
 import './sequence.mjs'
@@ -53,6 +53,25 @@ if starter and {o.name for o in starter.objects}=={'Cube','Light','Camera'}:
 bpy.ops.wm.save_as_mainfile(filepath=BASE+'/纯电总装车间.blend',compress=True,relative_remap=False)
 `
 writeFileSync(out,code)
+// The edit starts on frame 1. Round each cut once to keep adjoining
+// captions on the same millisecond boundary, including the last frame.
+const pad=(n,width=2)=>String(n).padStart(width,'0')
+function timecode(frame){
+  const ms=Math.round((frame-1)*1000/30)
+  return pad(Math.floor(ms/3600000))+':'+pad(Math.floor(ms/60000)%60)+':'+
+    pad(Math.floor(ms/1000)%60)+','+pad(ms%1000,3)
+}
+const reel=JSON.parse(readFileSync('model/workshops.json','utf8'))
+const cues=reel.clips.flatMap(c=>{
+  const number=c.name.slice(0,2)
+  const room=number+' '+SECTORS[Number(number)].name
+  return c.shots.map(([start,action])=>({start,text:room+' · '+action}))
+})
+const captions=cues.map(({start,text},i)=>{
+  const end=cues[i+1]?.start??reel.count+1
+  return [i+1,timecode(start)+' --> '+timecode(end),text].join('\n')
+})
+writeFileSync(resolve('dist','Workshops_0001-'+pad(reel.count,4)+'.srt'),captions.join('\n\n')+'\n')
 console.log('Blender job: '+out)
 if(process.argv.includes('--run')){
   if(!existsSync(font))throw Error('Set EV04_FONT to a Chinese TTF/TTC font.')

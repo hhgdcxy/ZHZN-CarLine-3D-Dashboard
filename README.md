@@ -270,6 +270,8 @@ $env:EV04_SAMPLES = '16'
 
 `npm test` 读取导出的 GLB，并逐个比对离线 HTML 中的模型。测试包含车号连续性、配套追溯、联锁回放、焊点定格、库位与堆垛机、锁付螺距、充电曲线、储能功率和相机取景。
 
+验证时会检查厂区和剖视首帧以及分区动画第 2,331 帧的可见网格，防止同一模型在同一位置完全重叠。
+
 Blender 在已保存的工程上逐帧读取装配关系。轮毂片第 202 至 341 帧和单车追溯片第 1,064 至 1,143 帧共检查 4,400 对套筒与螺栓。分区动画另检查电池和电驱两条线共 2,592 次套筒接合，同时核对转角和拧入深度。检查结果只说明数字模型中的几何一致性。
 
 ### 从头重建
@@ -282,6 +284,8 @@ $env:EV04_FONT = 'C:\Windows\Fonts\msyhbd.ttc'
 npm run model:build
 npm run build
 ```
+
+运行 `npm run model:prepare` 时，还会根据 42 个相机切换点生成 `dist/Workshops_0001-2400.srt`。将该文件与同名 MP4 放在同一目录，可在支持外部 SRT 字幕的播放器中选择显示分区和工序名。
 
 也可以运行 `npm run model:prepare`，再执行 `blender --background --factory-startup --python-exit-code 1 --python dist/build-ev04.py`。生成脚本包含本机绝对路径，请在运行机器上重新生成。字体只在重建时需要，标牌已转换为网格。当前工程由本机 Blender 5.3.1 制作。其他版本请在工程副本上重建并运行验证。
 
