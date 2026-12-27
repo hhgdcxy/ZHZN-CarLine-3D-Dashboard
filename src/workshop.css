@@ -29,6 +29,9 @@
 .wsState button,.wsText button{margin-left:auto;font-size:14px;border-radius:3px;padding:4px 6px;color:var(--sun)}
 .wsText p{font-size:14px;line-height:1.68;padding:11px 15px 2px;color:#e0eaee;min-height:82px}
 .wsText button{display:block;margin:3px 9px 9px auto}
+.wsJump{display:flex;align-items:center;white-space:nowrap}
+#workshopBoard #wsReel{margin-left:11px;margin-right:0;color:var(--sun);padding-inline:7px;background:#ffffff0a;border:1px solid #fed35469}
+#workshopBoard #wsReel:is(:hover,.selected){background:var(--sun);color:#10232e}
 #wsCells{display:grid;grid-template-columns:repeat(var(--grid),1fr);padding:13px 14px 15px;gap:5px}
 #wsCells.dense{gap:3px;padding:12px}
 #wsCells>*{position:relative;border:1px solid #fcffff26;background:#ffffff0a;color:#bbced4;border-radius:3px;height:26px;display:grid;place-items:center;font:600 14px var(--wsnum),"Microsoft YaHei UI";padding:0}

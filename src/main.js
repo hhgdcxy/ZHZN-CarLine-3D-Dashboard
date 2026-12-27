@@ -6,6 +6,7 @@ import {SECTORS,HALLS,PARK_TOUR,sectorCode} from './campusPlan.js'
 import {WORKSHOPS,isWorkshop,mainStep,shopLink,shopHash} from './workshopPlan.js'
 import {createWorkshopBoard,workshopBar} from './workshop.js'
 import {workshopCycle,markerTarget} from './workshopData.js'
+import {workshopReel,frameInReel} from './workshopReel.js'
 import {lapPoint} from './routes.js'
 import {siteStats,siteBar,siteRows,panelTitle} from './sitePanel.js'
 import {createAerialBoard,aerialBar} from './aerial.js'
@@ -28,7 +29,7 @@ const display=(id,yes)=>$(id).hidden=!yes
 const emptyFilter=()=>({query:'',rework:false,page:0})
 const defaults=()=>({historyFilter:emptyFilter(),t:108,speed:4,playing:true,scenario:0,selected:0,selectedLine:0,
   campus:-1,siteAngle:0,sitePanel:true,aerialBoard:true,manualBird:false,shopLane:0,powerHours:6,selectedPlug:null,
-  assemblyBoard:true,chase:false,shopStep:-1,shopPart:null,followEquipment:false,trace:null,recordId:null,recordTool:'pack',
+  assemblyBoard:true,chase:false,shopStep:-1,shopPart:null,followEquipment:false,trace:null,reel:null,recordId:null,recordTool:'pack',
   board:true,zone:0,view:'3d',lineView:false,single:false,focus:false,roof:false,layers:false,tour:false,guide:false,
   split:false,show:[true,true,true,true],clean:false,explode:false,detail:'Pack',follow:false,
   hub:false,hubEnd:null,stops:[],torque:'pack',inspect:'',axis:null,tourTime:0,tourIndex:-1,chosen:false,hold:null})
@@ -153,10 +154,10 @@ function refresh(){
   text('aboutPick',outdoors?'单击建筑':'双击工位')
   text('aboutAction',outdoors?'查看分区':'进入单机')
   traceStrip($('vinTrace'),s.trace)
-  active($('siteTrace'),!!s.trace)
+  active($('siteTrace'),!!s.trace||!!s.reel)
   const kits=s.campus===10||s.campus===11
-  text('siteTrace',s.trace?'退出追溯':kits?'配套追溯':'单车追溯')
-  $('siteTrace').title=s.trace?'返回原工位和时间':kits?'按当前配套车号查看电池、电驱和总装合装':'从白车身开始，复盘同一车号的十个生产节点'
+  text('siteTrace',s.reel?'退出连播':s.trace?'退出追溯':kits?'配套追溯':'单车追溯')
+  $('siteTrace').title=s.trace||s.reel?'返回原工位和时间':kits?'按当前配套车号查看电池、电驱和总装合装':'从白车身开始，复盘同一车号的十个生产节点'
   display('sitePanel',s.campus===4&&s.sitePanel)
   if(outdoors){
     if(s.campus===4&&s.sitePanel&&$('sitePanel').dataset.area!==String(s.campus)){
@@ -189,8 +190,9 @@ function refresh(){
       '<span style="flex:'+(i===0?end:i===hubSteps.length-1?1-start:end-start)+'">'+title+'</span>').join(''):
       '<span>移交</span><span>RFID锁止</span><span>拆门 / 座舱 / 电池合装 / 四轮 / 标定</span><span>扭矩复核</span><span>待序</span>')+'<i></i>'
   }
-  $('scrub').setAttribute('aria-label',s.hub?'拖动轮毂拧紧进度':s.trace?'拖动追溯工序进度':'拖动演示时间')
-  $('scrub').step=s.hub?'.01':'.1'
+  text('dockClockLabel',s.reel?'连播进度':'演示时钟')
+  $('scrub').setAttribute('aria-label',s.reel?'拖动工艺连播进度':s.hub?'拖动轮毂拧紧进度':s.trace?'拖动追溯工序进度':'拖动演示时间')
+  $('scrub').step=s.hub||s.reel?'.01':'.1'
   const st=STATIONS[s.selected]
   const atStation=s.focus||s.single||s.follow
   $$('#choices button, #rows button').forEach(el=>el.setAttribute('aria-current',String(atStation&&+el.dataset.st===s.selected)))
@@ -227,14 +229,14 @@ function updateStats(){
   const status=s.hub?fastening(p).label:reading.label
   if(s.selected===5)text('hubStatus',status)
   const st=STATIONS[s.selected]
-  text('elapsed',clock(s.t));text('vehicle',serial(line,s.selected,s.selectedLine))
+  text('elapsed',clock(s.reel?.elapsed??s.t));text('vehicle',serial(line,s.selected,s.selectedLine))
   text('count',line.wip+' 台');text('done',totals.total+' 台')
   text('work',s.explode?'已暂停 · 查看部件':hold?(line.fault?'CH-40 · #07 轴偏低':'QA-80 · 前视复标')+' · 联锁中':st.name+' · '+status)
   if(!dragging){
     const max=Math.max(1200,(Math.floor(s.t/1200)+1)*1200)
-    const [start,end]=s.hub?s.hubRange:s.trace?[s.trace.from,s.trace.end]:[0,max]
+    const [start,end]=s.reel?[0,s.reel.duration]:s.hub?s.hubRange:s.trace?[s.trace.from,s.trace.end]:[0,max]
     $('scrub').max=(end-start).toFixed(2)
-    $('scrub').value=(s.t-start).toFixed(2)
+    $('scrub').value=((s.reel?.elapsed??s.t)-start).toFixed(2)
   }
   $('scrub').style.setProperty('--pct',100*Number($('scrub').value)/Number($('scrub').max)+'%')
   $('strip').lastElementChild.style.left=((s.hub?p:phase/TAKT)*100)+'%'
@@ -295,6 +297,7 @@ function startTrace(stored=false){
   openVisit(trace,first)
 }
 function manual(){
+  if(state.reel){leaveReel(false);refresh()}
   state.followEquipment=false
   if(state.campus===0)state.manualBird=true
   if(state.chase||state.tour||state.follow||state.view!=='3d'){
@@ -313,6 +316,7 @@ function leaveLayers(){
   state.show=[true,true,true,true]
 }
 function clearMovement(){
+  if(state.reel)leaveReel(true)
   leaveExplosion()
   state.trace=null
   state.tour=state.follow=state.hub=state.lineView=false
@@ -330,7 +334,7 @@ function frameBird(duration){
 }
 function syncShopLink(){
   const s=state
-  if(s.trace||s.tour||location.hash==='#studio')return
+  if(s.trace||s.reel||s.tour||location.hash==='#studio')return
   const hash=isWorkshop(s.campus)?shopHash(s.campus,s.shopStep,s.shopLane,s.selectedPlug,s.shopPart):s.campus<0?'#assembly':''
   if(location.hash!==hash)history.replaceState(history.state,'',location.href.split('#')[0]+hash)
 }
@@ -343,15 +347,73 @@ function focusShop(index,lane=state.shopLane,plug=null,duration=.87,part=null){
   if(!isWorkshop(s.campus))return
   if(index<0){area(s.campus,0,duration);return}
   clearMovement()
+  showEquipment(index,lane,plug,duration,part)
+  syncShopLink()
+}
+function showEquipment(index,lane,plug,duration,part){
+  const s=state
   Object.assign(s,{shopStep:index,shopLane:lane,siteAngle:1,chase:s.campus===8,
     shopPart:part,followEquipment:s.campus===5&&index===1||part!=null&&(s.campus===10||s.campus===11),roof:false})
   if(s.campus===6)s.selectedPlug=plug
   if(s.chase)rig.chase(trackCar(),0,true)
   else rig.equipment(s,duration)
+}
+function startReel(){
+  const s=state
+  if(!isWorkshop(s.campus)||s.trace)return
+  const reel=workshopReel(s,siteStats(s,world.campus),world.campus)
+  if(!reel.clips.length){
+    notice('当前联锁尚未解除，切换到 B 线可查看连播。',true)
+    return
+  }
+  reel.origin={t:s.t,playing:s.playing,speed:s.speed,shopLane:s.shopLane,shopStep:s.shopStep,
+    shopPart:s.shopPart,selectedPlug:s.selectedPlug,chase:s.chase,followEquipment:s.followEquipment,
+    siteAngle:s.siteAngle,view:s.view,roof:s.roof}
+  reel.camera=rig.bookmark()
+  clearMovement()
+  Object.assign(s,{reel,playing:true,speed:1,roof:false})
+  moveReel(0)
+  if(reel.blocked)notice('联锁未解除，只播放可以到达的工序。',true)
+  else if(reel.shifted)notice('本车首道工序早于演示起点，连播从首台可完整回放的车辆开始。')
+}
+function leaveReel(restore){
+  const s=state,r=s.reel
+  if(!r)return
+  s.reel=null
+  if(restore){
+    Object.assign(s,r.origin)
+    rig.to(...r.camera,0)
+  }else{
+    s.playing=false;s.speed=r.origin.speed
+  }
+  syncClock()
   syncShopLink()
+}
+function moveReel(position){
+  const s=state,r=s.reel
+  const {index,elapsed,t,clip}=frameInReel(r,position)
+  const cut=index!==r.index
+  Object.assign(r,{index,elapsed})
+  s.t=t
+  if(cut)showEquipment(clip.step,s.shopLane,clip.plug,0,clip.part)
+  const end=elapsed>=r.duration
+  if(end)s.playing=false
+  if(cut||end)refresh()
 }
 function seekShop(d){
   const s=state
+  if(s.reel&&d.event===undefined){
+    const r=s.reel
+    if(d.phase!==undefined)moveReel(r.clips[+d.phase].start)
+    else if(d.restart!==undefined){s.playing=true;moveReel(0)}
+    else{
+      const shot=r.clips[r.index]
+      s.playing=false
+      moveReel((shot.start+shot.end)/2)
+    }
+    return
+  }
+  if(s.reel)leaveReel(false)
   const cycle=workshopCycle(s,siteStats(s,world.campus),world.campus)
   if(!cycle)return
   const restart=d.restart!==undefined
@@ -365,6 +427,7 @@ function seekShop(d){
 function scrubProfile(el,key){
   const s=state
   if(!isWorkshop(s.campus)||s.trace)return
+  if(s.reel)leaveReel(false)
   const cycle=workshopCycle(s,siteStats(s,world.campus),world.campus)
   if(!cycle)return
   const {phase,duration}=cycle
@@ -475,8 +538,11 @@ async function act(key){
   const s=state
   if(key!=='clean')notice('')
   if(key==='studio'){inspection.open();return}
+  if(s.reel&&key==='trace')key='reel'
+  if(s.reel&&!['play','clean','full','reel','board'].includes(key))leaveReel(true)
   if(s.trace&&!['play','clean','full','trace','endTrace'].includes(key))s.trace=null
   switch(key){
+    case 'reel':s.reel?leaveReel(true):startReel();break
     case 'trace':s.trace?leaveTrace():startTrace();break
     case 'endTrace':leaveTrace();break
     case 'reviewVin':startTrace(true);break
@@ -541,6 +607,7 @@ async function act(key){
       break
     case 'play':
       if(!s.explode){
+        if(s.reel&&!s.playing&&s.reel.elapsed>=s.reel.duration)moveReel(0)
         if(s.trace&&!s.playing&&s.t>=s.trace.end-.001)s.t=s.trace.from
         if(s.hub&&!s.playing){
           const [start,end]=s.hubRange
@@ -635,6 +702,7 @@ function interactions(){
       b.setAttribute('aria-expanded',String(open));return
     }
     const d=b.dataset
+    if(state.reel&&d.view)leaveReel(false)
     if(d.destination){returnTo(d.destination);return}
     if(d.shoplane!==undefined){
       state.shopLane=+d.shoplane
@@ -643,6 +711,7 @@ function interactions(){
     }
     if(d.equipment!==undefined){closePop();focusShop(+d.equipment);refresh();return}
     if(d.weld!==undefined||d.marker!==undefined){
+      if(state.reel)leaveReel(false)
       const n=+(d.weld??d.marker)
       const {time,shopStep,shopPart}=markerTarget(state,siteStats(state,world.campus),world.campus,n)
       if(!Number.isFinite(time)||time<0)return
@@ -754,7 +823,9 @@ function interactions(){
     }
   })
   $('scrub').addEventListener('input',e=>{
-    if(state.trace){
+    if(state.reel){
+      moveReel(Number(e.target.value))
+    }else if(state.trace){
       state.t=clamp(state.trace.from+Number(e.target.value),state.trace.from,state.trace.end)
     }else if(state.hub){
       const [start,end]=state.hubRange
@@ -901,7 +972,10 @@ function animate(now){
   last=now
   if(inspection.active){inspection.draw(dt);requestAnimationFrame(animate);return}
   const s=state
-  if(s.playing&&!dragging)s.t+=dt*s.speed
+  if(s.playing&&!dragging){
+    if(s.reel)moveReel(s.reel.elapsed+dt*s.speed)
+    else s.t+=dt*s.speed
+  }
   if(s.trace&&s.playing&&s.t>=s.trace.end){s.playing=false;s.t=s.trace.end;refresh()}
   const priorMode=s.scenario
   syncClock()
@@ -980,6 +1054,7 @@ function openEntry(initial=false){
   // keeps the current camera and simulation state for the return trip.
   if(!initial&&view==='studio'){inspection.open();return}
   if(inspection.active)inspection.close()
+  if(state.reel)leaveReel(true)
   state.clean=false
   if(shop){
     state.shopLane=shop.lane

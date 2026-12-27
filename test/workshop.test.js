@@ -10,6 +10,7 @@ import {lineAt,command,SHIFT} from '../src/telemetry.js'
 import {siteStats} from '../src/sitePanel.js'
 import {WORKSHOPS,shopLink,shopHash,workshopShot,mainStep,detailShot,partLabel} from '../src/workshopPlan.js'
 import {workshopData,workshopCycle,markerTarget} from '../src/workshopData.js'
+import {workshopReel,frameInReel} from '../src/workshopReel.js'
 import {powerPose,powerUnit,POWER_X,DATUM,boltPattern,RUN_DOWN} from '../src/powerline.js'
 import {rackPose,rackMap,inspection,shippingPose,fanPose,plantFeed,storagePose,STORAGE} from '../src/equipment.js'
 import {pressPose,paintPass,weldPose,weldPoint} from '../src/process.js'
@@ -132,6 +133,68 @@ test('66 detail links restore the selected paint band, module, deck position and
   for(const hash of ['#shop-03/2/band/05','#shop-03/B/2/band/13','#shop-07/2/bay/07','#shop-07/A/2/bay/1',
     '#shop-09/1/ess/2','#shop-09/3/ess/9','#shop-10/B/4/module/8','#shop-10/B/2/module/0'])
     assert.equal(shopLink(hash),null)
+})
+
+test('All 54 local reel cuts are deterministic and select valid equipment and live readings',()=>{
+  let distinct=0
+  for(const id of Object.keys(WORKSHOPS).map(Number)){
+    for(const lane of HALLS.includes(id)?[0,1]:[0])for(const t of [0,128.5,3910]){
+      const {s,stats}=context(id,t,-1,lane)
+      const r=workshopReel(s,stats,campus)
+      assert.ok(r.duration>=16&&r.duration<=40)
+      if(!lane&&!t)distinct+=r.clips.length
+      assert.equal(r.blocked,false)
+      assert.equal(frameInReel(r,-1).index,0)
+      assert.equal(frameInReel(r,r.duration+2).index,r.clips.length-1)
+      assert.equal(backAction({...s,reel:r}),'reel')
+      const vins=new Set()
+      for(const [index,c] of r.clips.entries()){
+        assert.equal(c.start,index?r.clips[index-1].end:0)
+        assert.equal(frameInReel(r,c.start).index,index)
+        let prev=-1
+        for(const f of [0,.25,.5,.99999]){
+          const time=c.start+(c.end-c.start)*f
+          const frame=frameInReel(r,time)
+          assert.equal(frame.index,index)
+          assert.ok(frame.t>=0&&frame.t>prev&&Number.isFinite(frame.t),id+' '+c.label)
+          assert.deepEqual(frame,frameInReel(r,time))
+          prev=frame.t
+          const q={...s,t:frame.t,shopStep:c.step,shopPart:c.part,selectedPlug:c.plug}
+          const data=workshopData(q,siteStats(q,campus),campus)
+          assert.ok(data.cycle)
+          assert.ok(Number.isFinite(data.chart.level))
+          if([2,3,10,11].includes(id)||(id===5&&c.step!==1))vins.add(data.facts[1][0][1])
+          if(c.part!=null)assert.equal(data.map[3][c.part][3],true)
+        }
+      }
+      if(vins.size)assert.equal(vins.size,1)
+    }
+  }
+  assert.equal(distinct,54)
+})
+
+test('A workshop reel keeps the chosen axis and lane, and never crosses an unresolved interlock',()=>{
+  for(const id of [2,3,5,10,11]){
+    const stops=[{start:93,end:128,type:1},{start:295,end:null,type:2}]
+    const {s,stats}=context(id,309,1,0,stops)
+    const r=workshopReel(s,stats,campus)
+    assert.ok(r.blocked)
+    for(const c of r.clips)for(let j=0;j<=32;j++){
+      const t=c.at(j/32)
+      assert.ok(t<=295&&(t<=93||t>=128))
+    }
+    const b=workshopReel({...s,shopLane:1},stats,campus)
+    assert.ok(!b.blocked)
+  }
+  for(const id of [10,11]){
+    const {s,stats}=context(id,521,3,1)
+    const r=workshopReel({...s,shopPart:4},stats,campus)
+    const c=r.clips.find(shot=>shot.step===3&&shot.part!=null)
+    assert.equal(c.part,4)
+    const pose=powerPose(lineAt(c.at(.5),[],1),id)
+    assert.ok(pose.driverRPM>0)
+    assert.ok(pose.headGap>0&&pose.headGap<RUN_DOWN)
+  }
 })
 
 test('Diagram targets land on real motion, including an empty upper bay and the actual 3D module and paint head',()=>{
@@ -281,6 +344,30 @@ test('The stacker cutaway only hides the inbound overhead conveyors during aisle
     for(const r of incoming)assert.equal(r.conveyor.visible,step<0||step>=2)
     world.update(22,{...s,view:'top'})
     for(const r of incoming)assert.ok(r.conveyor.visible)
+  }
+})
+
+test('A reel interrupted during a sector fly-in restores the intended framing, not a wall between sectors',()=>{
+  const canvas={style:{},addEventListener(){},removeEventListener(){},getRootNode(){return this}}
+  globalThis.innerWidth=1222
+  globalThis.innerHeight=974
+  const rig=createRig(canvas,()=>{})
+  try{
+    for(const id of Object.keys(WORKSHOPS).map(Number)){
+      rig.campus(id,0,'3d',1.5)
+      rig.update(.133)
+      const saved=rig.bookmark()
+      rig.update(1.6)
+      const destination=rig.bookmark()
+      rig.campus(0,0,'3d',0)
+      rig.to(...saved,0)
+      const actual=rig.bookmark()
+      for(const j of [0,1])near(new Vector3(...actual[j]).distanceTo(new Vector3(...destination[j])),0)
+    }
+  }finally{
+    rig.orbit.dispose()
+    delete globalThis.innerWidth
+    delete globalThis.innerHeight
   }
 })
 

@@ -13,6 +13,7 @@ export function entryView(hash){
 
 export function backAction(s){
   if(s.clean)return 'clean'
+  if(s.reel)return 'reel'
   if(s.trace)return 'endTrace'
   if(s.campus===0)return null
   if(s.campus>0&&s.shopPart!=null&&!s.roof)return 'shopStation'

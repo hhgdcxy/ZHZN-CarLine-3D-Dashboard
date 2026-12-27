@@ -29,6 +29,7 @@ function stageNames(id,step,lane){
     [[0,'驶入上层'],[crossingTimes[0],'上跨'],[29,'转向'],[38,'移出'],[74,'交接']]
   if(id===5&&step<2)return [[0,'对位'],[1,'伸叉'],[9,'取车'],[14,'收叉'],[22,'移库'],[52,'入架'],[60,'落位'],[65,'收回']]
   if(id===5&&step===2)return [[0,'等待排序'],[25,'队列前移'],[45,'定位'],[62,'移交出库']]
+  if(id===5&&step===4)return [[0,'进入连廊'],[TAKT/2,'通过中点']]
   if(id===5&&step===5)return [[0,'接车'],[1,'带载下降'],[20,'定位'],[24,'送入辊床'],[46,'空载回升'],[56,'等待来车']]
   if(id===5&&step===6)return [[0,'驶入'],[4,'转台复位'],[14,'对接'],[29,'车身转向'],[38,'移出滑橇'],[53,'空台待机']]
   if(id===3&&step===2)return [[0,'定位'],[6,'正扫'],[32,'换向'],[36,'复扫'],[58,'检查完成'],[62,'转序']]
@@ -214,6 +215,8 @@ function production(s,stats,campus,cycle){
   if(id===5){
     const r=rackPose(line),map=rackMap(line)
     const stock=map.filter(Boolean).length
+    const bridgeLength=TRANSFER.to-TRANSFER.from
+    const queueTravel=q=>3*span(q,25,45)+7*span(q,62,TAKT)
     const k=handover(line),u=upstream(line)
     const queue=hold?'联锁':t>=62?'移交出库':t>=25&&t<45?'队列前移':'排序待命'
     const incoming=hold?'联锁':t<1?'接车':t<20?'带载下降':t<24?'定位':t<45?'送入辊床':t<46?'离台':t<56?'空载回升':'等待来车'
@@ -221,7 +224,7 @@ function production(s,stats,campus,cycle){
     const crossing=hold?'联锁':crossingDistance(line)<2.4?(l?'下穿中':'上跨中'):t<crossingTimes[l]?'驶入':'已通过'
     return {...result,headline:hold?'联锁等待':i<2?r.action:i===2?queue:i===3?k.outlet:i===5?incoming:i===6?turn:i===7?crossing:'高架输送',
       metrics:[['在架车身',stock,'/ 36'],['移库在途',+r.loaded,'台'],['堆垛台高度',+r.height.toFixed(2),'m'],['出口台高度',+k.sendZ.toFixed(2),'m']],
-      rows:[stock+' / 36',r.action,queue,work.outlet,hold?'等待':Math.round((k.bridgeX+98.5)*100/10.95)+'%',incoming,turn,crossing],
+      rows:[stock+' / 36',r.action,queue,work.outlet,hold?'等待':Math.round((k.bridgeX-TRANSFER.from)*100/bridgeLength)+'%',incoming,turn,crossing],
       map:['三层库位图','点选库位 · 上至下 3/2/1',12,Array.from({length:36},(_,j)=>{
         const n=j%12*3+2-Math.floor(j/12)
         return [String(Math.floor(n/3)+1),map[n]?1:0,rackLabel(n)+(map[n]?' · 已占用':' · 空位'),s.shopPart===n,false,n]
@@ -229,10 +232,15 @@ function production(s,stats,campus,cycle){
       facts:s.shopPart!=null?['库位详情',[['当前库位',rackLabel(s.shopPart)],['占用状态',map[s.shopPart]?'车身在架':'空位'],['当前任务',s.shopPart===r.from?'取车位':s.shopPart===r.to?'入架位':'无移库任务'],['所在巷道',lane+' · SRM']]]:
         i===7?['交叉输送',[['当前车号',serial(line,SLOT.paintBridge+2,l)],['输送路径',l?'B 线 · 下层':'A 线 · 上层'],['滑橇标高',u.paint[2][2].toFixed(3)+' m'],['两层标高差',(PAINT_LEVEL-TRANSFER.top).toFixed(3)+' m']]]:
         i>=5?['接车参数',[['跟踪车号',serial(line,i===5?SLOT.buffer:SLOT.paintBridge+2,l)],['转台标高',u.elbowZ.toFixed(3)+' m'],['转台角度',Math.round(-u.turnIn*180/Math.PI)+'°'],['入口台高度',u.bufferZ.toFixed(3)+' m']]]:
-        ['移库任务',[['起始货位',rackLabel(r.from)],['目标货位',rackLabel(r.to)],['伸叉距离',mm(r.fork*3.282)+' mm'],['出口车号',serial(line,SLOT.outbound,l)]]],
+        i===4?['连廊输送',[['当前车号',serial(line,SLOT.bridge,l)],['行进距离',(k.bridgeX-TRANSFER.from).toFixed(3)+' m'],['剩余距离',(TRANSFER.to-k.bridgeX).toFixed(3)+' m'],['滑橇标高',TRANSFER.top.toFixed(3)+' m']]]:
+        i===3?['出库升降',[['当前车号',serial(line,SLOT.outbound,l)],['升降台高度',k.sendZ.toFixed(2)+' m'],['车身底高',k.bodyOutZ.toFixed(2)+' m'],['送出行程',(k.sendX-TRANSFER.send).toFixed(2)+' m']]]:
+        i===2?['排序辊床',[['中段车号',serial(line,SLOT.buffer+4,l)],['前移距离',queueTravel(t).toFixed(2)+' m'],['剩余距离',(10-queueTravel(t)).toFixed(2)+' m'],['步距','10.00 m']]]:
+        ['移库任务',[['起始货位',rackLabel(r.from)],['目标货位',rackLabel(r.to)],['伸叉距离',mm(r.fork*3.282)+' mm'],['当前承载',r.loaded?'载车':'空叉']]],
       chart:i===7?chart('距交叉口平距','m',q=>+crossingDistance({...line,phase:q}).toFixed(2),TAKT,t,32):
         i===6?chart('转台角度','°',q=>Math.round(-upstream({...line,phase:q}).turnIn*180/Math.PI),TAKT,t,90):
         i===5?chart('接车平台高度','m',q=>+upstream({...line,phase:q}).bufferZ.toFixed(3),TAKT,t,l?TRANSFER.top:PAINT_LEVEL):
+        i===4?chart('连廊移送行程','m',q=>+(handover(readLine(q)).bridgeX-TRANSFER.from).toFixed(3),TAKT,t,bridgeLength):
+        i===2?chart('排序辊床行程','m',q=>+queueTravel(q).toFixed(2),TAKT,t,10):
         i<2?chart('堆垛机平台高度','m',q=>+rackPose({...line,phase:q}).height.toFixed(2),TAKT,t,5):
         chart('出口升降高度','m',q=>+handover(readLine(q)).sendZ.toFixed(2),TAKT,t,7)}
   }

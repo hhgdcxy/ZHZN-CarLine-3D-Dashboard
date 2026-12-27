@@ -42,7 +42,10 @@ function mount(root,id){
       <section class="panel wsText">
         <header><h2>${dual?'工艺说明':'运行说明'}</h2><span id="wsScope"></span></header>
         <p id="wsDetail"></p>
-        <button id="wsDetailGo" data-equipment></button>
+        <div class="wsJump">
+          <button id="wsReel" data-act="reel" title="在当前分区播放关键动作，退出后恢复原时刻">▶ 工艺连播</button>
+          <button id="wsDetailGo" data-equipment></button>
+        </div>
       </section>
     </div>
     <div class="column rightcol">
@@ -160,7 +163,12 @@ function drawTimeline(s,data){
       list.innerHTML=records.map(r=>'<button title="回到'+r.when+'" data-event="'+r.time+'"><time>'+r.when+'</time><span>'+data.scope+'</span><b>'+r.label+'</b></button>').join('')
     }else for(const b of list.querySelectorAll('button'))set(b.children[1],data.scope)
   }else update(list,'<p>正在等待本轮首个动作</p>')
-  const {duration,phase,entries,current,held,from}=cycle
+  const reel=s.reel
+  const {duration,phase,entries,current,held,from}=reel?{
+    duration:reel.duration,phase:reel.elapsed,from:0,
+    entries:reel.clips.map((c,index)=>({at:c.start,label:c.label,index,time:c.start,active:index===reel.index})),
+    current:{index:reel.index},held:false
+  }:cycle
   const segments=$('wsSegments')
   const signature=entries.map(e=>e.label+e.at).join('|')
   if(segments.dataset.steps!==signature){
@@ -168,18 +176,19 @@ function drawTimeline(s,data){
     segments.innerHTML=entries.map((e,j)=>'<button data-phase="'+j+'" style="flex:'+Math.sqrt((entries[j+1]?.at??duration)-e.at)+'"><i></i>'+e.label+'</button>').join('')
   }
   const caption=ribbon.firstElementChild
-  set(caption.firstElementChild,cycle.title)
+  set(caption.firstElementChild,reel?'工艺连播 '+(reel.index+1)+' / '+reel.clips.length:cycle.title)
   set(caption.lastElementChild,held?'联锁暂停':durationText(phase,duration)+' / '+durationText(duration,duration))
   const restart=ribbon.lastElementChild
   const still=ribbon.querySelector('[data-highlight]')
-  still.disabled=!Number.isFinite(cycle.highlight.time)
-  still.title=still.disabled?'联锁暂停，尚未到达该动作':'定位并暂停在 '+WORKSHOPS[s.campus].steps[cycle.highlight.step].name+' 的关键帧'
+  set(still,reel?'本段定格':'动作定格')
+  still.disabled=!reel&&!Number.isFinite(cycle.highlight.time)
+  still.title=reel?'暂停在当前片段中点':still.disabled?'联锁暂停，尚未到达该动作':'定位并暂停在 '+WORKSHOPS[s.campus].steps[cycle.highlight.step].name+' 的关键帧'
   restart.disabled=from<0||!Number.isFinite(from)
-  restart.title=restart.disabled?'本轮开始早于演示起点':'按当前倍速重播本轮动作'
+  restart.title=reel?'从第一段开始连播':restart.disabled?'本轮开始早于演示起点':'按当前倍速重播本轮动作'
   for(const e of entries){
     const btn=segments.children[e.index]
     btn.disabled=e.time<0||!Number.isFinite(e.time)
-    btn.title=e.time<0?'早于演示起点':!Number.isFinite(e.time)?'联锁暂停，尚未到达本阶段':'暂停在 '+stamp(e.time)+' · '+e.label
+    btn.title=reel?'跳转至 '+e.label:e.time<0?'早于演示起点':!Number.isFinite(e.time)?'联锁暂停，尚未到达本阶段':'暂停在 '+stamp(e.time)+' · '+e.label
     btn.setAttribute('aria-current',e.active?'step':'false')
     const end=entries[e.index+1]?.at??duration
     btn.style.setProperty('--progress',Math.max(0,Math.min(100,100*(phase-e.at)/(end-e.at)))+'%')
@@ -213,6 +222,9 @@ export function createWorkshopBoard(campus){
     drawDiagram(id,data.map)
     set($('wsScope'),s.roof?'厂房外观':s.shopStep>=0?data.code:'区域全景')
     set($('wsDetail'),data.detail)
+    const reel=$('wsReel')
+    selected(reel,!!s.reel)
+    set(reel,s.reel?'■ 结束连播':'▶ 工艺连播')
     const more=$('wsDetailGo')
     const key=s.shopStep<0||s.roof?data.index:(s.shopStep+1)%data.rows.length
     more.dataset.equipment=key
@@ -232,6 +244,7 @@ export function workshopBar(s,data){
   const where=SECTORS[s.campus].name+(HALLS.includes(s.campus)?(s.shopLane?' · B 线':' · A 线'):'')
   const view=s.roof?'厂房外观':s.shopStep<0?'区域全景':data.step.name+(s.shopPart!=null?' · '+partLabel(s.campus,s.shopPart,s.shopStep):'')
   const action=data.summary??data.headline
+  const hint=s.reel?'连播片段 · '+s.reel.clips[s.reel.index].label+' · Esc 返回':'点击设备定位 · 选择时间轴阶段暂停查看'
   return '<span>仿真时钟 <b>'+stamp(s.t)+'</b></span><span>'+where+' <b>'+view+'</b></span><span>当前 <b>'+action+'</b></span>'+
-    '<span>点击设备定位 · 选择时间轴阶段暂停查看</span>'
+    '<span>'+hint+'</span>'
 }

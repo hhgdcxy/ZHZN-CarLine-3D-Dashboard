@@ -43,6 +43,11 @@ export function createRig(canvas,onManual){
     const distance=end.distanceTo(start)
     flight={start,end,prev,at,time:0,duration,arc:distance>27?Math.min(distance*.19,21):0}
   }
+  // An entry animation can be interrupted by a reel. Save its destination,
+  // never a transient camera position in the roof or between two halls.
+  function bookmark(){
+    return [(flight?.at??orbit.target).toArray(),(flight?.end??camera.position).toArray()]
+  }
   function zone(index,speed){
     const [at,eye]=shots[index]
     to(at,eye,speed)
@@ -254,6 +259,6 @@ export function createRig(canvas,onManual){
     const x=STATIONS[5].x+1.48,z=-LINES[line]
     to([x,.932,z+1.143],[x+1.326,1.499,z+1.987],duration)
   }
-  const rig={camera,orbit,campus,equipment,pickEquipment,facade,visit,pickCampus,chase,wheel,to,zone,line,station,explode,standard,follow,update,resize,pick,get isMoving(){return !!flight}}
+  const rig={camera,orbit,bookmark,campus,equipment,pickEquipment,facade,visit,pickCampus,chase,wheel,to,zone,line,station,explode,standard,follow,update,resize,pick,get isMoving(){return !!flight}}
   return rig
 }
