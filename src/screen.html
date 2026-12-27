@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#202327">
-<title>纯电总装车间 · 三电合装与智驾看板</title>
+<title>新能源整车工厂 · 全厂运行看板</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Crect width='40' height='40' rx='8' fill='%23ffce13'/%3E%3Cpath d='M10 29V11l8 18V11l9 18V11' stroke='%23111920' fill='none' stroke-width='3'/%3E%3C/svg%3E">
 <style>/*STYLES*/</style>
 </head>
 <body>
-<canvas id="plant" aria-label="可旋转缩放的双线纯电总装车间"></canvas>
+<canvas id="plant" aria-label="可旋转缩放的新能源整车工厂 · 厂区鸟瞰"></canvas>
 <div id="shade"></div>
 <section id="studio" hidden aria-label="整车精检">
   <header>
@@ -28,9 +28,9 @@
     </div>
   </footer>
 </section>
-<div id="ui" class="has-board">
+<div id="ui" class="has-board in-campus aerial-board">
   <svg id="leader" hidden><path></path></svg><div id="tags"><button id="axisFault" data-inspect="torque" hidden>#07　111.2 N·m</button></div>
-  <section id="board" aria-label="实时数据看板">
+  <section id="board" aria-label="实时数据看板" hidden>
     <div id="title" class="displayTitle"><h1>纯电总装车间 · 三电合装与智驾看板</h1><small>800V EV FINAL ASSEMBLY OPERATIONS</small></div>
     <div class="clock"><span id="clockLabel">A 线 · 仿真</span><strong id="wallClock">10:41:48</strong></div>
     <div id="kpis" class="summaryKpis">
@@ -82,7 +82,7 @@
     </aside>
     <nav id="process" aria-label="工位流转"></nav>
   </section>
-  <section id="campusBoard" aria-labelledby="aerialHeading" hidden>
+  <section id="campusBoard" aria-labelledby="aerialHeading">
     <div class="displayTitle"><h1 id="aerialHeading">新能源整车工厂 · 全厂运行看板</h1><small>EV MANUFACTURING CAMPUS OPERATIONS</small></div>
     <div class="summaryKpis">
       <div title="本班 A、B 两线已下线的车辆总数"><span>本班下线</span><b id="plantOutput">—</b> 台</div>
@@ -154,11 +154,11 @@
   <section id="top">
     <button class="white brand" id="brand" title="车间信息和操作说明" aria-expanded="false">
       <svg viewBox="0 0 40 40"><rect width="40" height="40" rx="7" fill="#ffcc14"/><path d="M12 29V10l6 20V10l7 20V10 M28 22l3 9" fill="none" stroke="#21242a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span><b>纯电总装车间 <i></i></b><small>良夜工业 · EV FINAL ASSEMBLY</small></span>
+      <span><b>新能源整车工厂 <i></i></b><small>良夜工业 · EV MANUFACTURING</small></span>
     </button>
     <nav id="tools" class="white">
       <div class="toolStart white">
-      <button id="siteToggle" data-act="campus" title="厂区与总装切换 (0)">厂区总览</button>
+      <button id="siteToggle" data-act="campus" title="厂区与总装切换 (0)">进入总装</button>
       <button class="dark" data-act="overview">整线总览</button>
       <button id="studioOpen" data-act="studio" aria-controls="studio" title="查看整车、内饰、轮组与三电模型 (I)">整车精检</button>
       <button class="switch" data-act="tour">导演巡游</button>
@@ -233,7 +233,7 @@
   </section>
   <button id="restore" class="white" data-act="clean" hidden>退出纯净</button>
 </div>
-<div id="loader"><div><b>纯电总装车间</b><div class="loadTrack"><i></i></div><span>加载车间与设备模型…</span></div></div>
+<div id="loader"><div><b>新能源整车工厂</b><div class="loadTrack"><i></i></div><span>加载厂区与设备模型…</span></div></div>
 <script>/*APP*/</script>
 </body>
 </html>

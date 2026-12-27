@@ -1,4 +1,5 @@
 import {createInspection} from './studio.js'
+import {entryView,backAction} from './navigation.js'
 import {VISITS,transferStatus} from './flow.js'
 import {pickTrace,traceStrip} from './trace.js'
 import {SECTORS,PARK_TOUR,sectorCode,trackStart} from './campusPlan.js'
@@ -130,7 +131,7 @@ function refresh(){
   document.title=outdoors?(s.campus===0?$('aerialHeading').textContent:SECTORS[s.campus].name+' · 新能源整车工厂'):$('title').querySelector('h1').textContent
   $('plant').setAttribute('aria-label',outdoors?'可旋转缩放的新能源整车工厂 · '+SECTORS[s.campus].name:'可旋转缩放的双线纯电总装车间')
   const dataButton=document.querySelector('[data-act="board"]')
-  text('siteToggle',outdoors?'返回总装':'厂区总览')
+  text('siteToggle',outdoors?'进入总装':'厂区总览')
   text('siteAngle',s.siteAngle?'区域全景':s.campus===0?'切换方向':s.campus===8?'计时门':
     s.campus===6&&s.selectedPlug!==null?String(s.selectedPlug+1).padStart(2,'0')+' 号枪':'近景')
   const brand=$('brand').querySelector('b')
@@ -317,7 +318,10 @@ function area(index,angle=0,duration=1.45,keepTour=false){
   if(s.campus<0)s.previousBoard=s.board
   Object.assign(s,{campus:index,siteAngle:angle,guide:false,single:false,focus:false,
     view:'3d',roof:index===0,board:false,chase:false,follow:false})
-  if(index===0)frameBird(duration)
+  if(index===0){
+    if(location.hash==='#assembly')history.replaceState(history.state,'',location.href.split('#')[0])
+    frameBird(duration)
+  }
   else if(duration!==null)rig.campus(index,angle,'3d',duration,null,s.selectedPlug)
 }
 function setZone(index,duration){
@@ -502,7 +506,7 @@ async function act(key){
     case 'clean':s.clean=!s.clean;break
     case 'closePart':s.detail=null;break
     case 'reset':{
-      const bird=s.campus===0
+      const bird=s.campus>=0
       Object.assign(s,defaults())
       if(bird)area(0)
       else rig.zone(0)
@@ -626,15 +630,11 @@ function interactions(){
     if(e.code==='KeyF')act('full')
     if(e.code==='KeyH')act('clean')
     if(e.key==='Escape'){
-      closePop()
-      if(state.inspect&&state.board){state.inspect='';refresh()}
-      else if(state.clean)act('clean')
-      else if(state.trace)act('endTrace')
-      else if(state.campus>0)act('bird')
-      else if(state.campus===0)act('campus')
-      else if(state.explode)act('extra')
-      else if(state.hub)act('wheel')
-      else if(state.single||state.focus||state.layers)act('overview')
+      if(!$('menu').hidden||!$('about').hidden){closePop();return}
+      if(state.inspect&&state.board){state.inspect='';refresh();return}
+      const action=backAction(state)
+      if(action)act(action)
+      return
     }
     if(e.key==='0')act('campus')
     if(/^[1-8]$/.test(e.key)){station(+e.key-1);refresh()}
@@ -809,12 +809,35 @@ function animate(now){
   if(now-lastUI>114||seeked){updateStats();lastUI=now}
   requestAnimationFrame(animate)
 }
+function openEntry(initial=false){
+  const view=entryView(location.hash)
+  closePop()
+  // A direct studio link needs a home view underneath it. In-app inspection
+  // keeps the current camera and simulation state for the return trip.
+  if(!initial&&view==='studio'){inspection.open();return}
+  if(inspection.active)inspection.close()
+  state.clean=false
+  if(view==='assembly'){
+    setZone(0,initial?0:undefined)
+    state.board=true
+    state.inspect=''
+  }else{
+    state.aerialBoard=true
+    area(0,0,initial?0:undefined)
+  }
+  refresh()
+  if(view==='studio')inspection.open()
+}
 async function start(){
   build();size()
-  if(location.hash==='#campus'){
-    document.title=$('aerialHeading').textContent
-    document.querySelector('#loader b').textContent='新能源整车工厂'
-    document.querySelector('#loader span').textContent='加载厂区与设备模型…'
+  const view=entryView(location.hash)
+  if(view==='assembly'){
+    document.title=$('title').querySelector('h1').textContent
+    document.querySelector('#loader b').textContent='纯电总装车间'
+    document.querySelector('#loader span').textContent='加载车间与设备模型…'
+  }else if(view==='studio'){
+    document.querySelector('#loader b').textContent='整车精检'
+    document.querySelector('#loader span').textContent='加载整车与部件模型…'
   }
   const assets=await readAssets()
   world=createLayout()
@@ -824,15 +847,8 @@ async function start(){
   engine=createRenderer($('plant'),world,assets)
   inspection=createInspection({renderer:engine.renderer,assets,rig,invalidate:()=>{dirty=true;last=0}})
   interactions()
-  if(location.hash==='#campus')area(0,0,0)
-  if(location.hash==='#studio')inspection.open()
-  window.addEventListener('hashchange',()=>{
-    if(location.hash==='#studio'){inspection.open();return}
-    if(inspection.active)inspection.close()
-    if(location.hash==='#campus'){state.aerialBoard=true;state.clean=false;area(0);refresh()}
-    else if(!location.hash&&state.campus>=0){setZone(0);refresh()}
-  })
-  refresh()
+  openEntry(true)
+  window.addEventListener('hashchange',()=>openEntry())
   animate(performance.now())
   $('loader').style.opacity=0
   setTimeout(()=>display('loader',false),430)
