@@ -96,6 +96,9 @@ test('Shop rows use the chosen lane, the actual equipment cycle and the visible 
     assert.equal(read(t,stop.stops,3,lane).items[0][1],k.coating)
     const inventory=read(t,stop.stops,5,lane).items
     assert.equal(inventory.at(-1)[1],k.outlet)
+    const {lines}=read(t,stop.stops)
+    campus.insides[5].visible=true
+    campus.process.update(t,lines)
     assert.equal(inventory[0][1],campus.process.racks.filter(r=>r.loaded).length+' / 72 台')
     if(s.hold){
       assert.equal(k.firing,0)
@@ -104,7 +107,7 @@ test('Shop rows use the chosen lane, the actual equipment cycle and the visible 
   }
 })
 
-test('Aerial presets clear both rails and dock and keep nine separate labels at every UI scale',()=>{
+test('Aerial presets clear both rails and dock and keep all eleven labels separate at every UI scale',()=>{
   const screens=[[1175,973],[1280,720],[1366,768],[1920,1080],[2560,1229],[3440,1440],[1024,1024]]
   for(const [w,h] of screens)for(let zoom=70;zoom<=100;zoom++)for(const [angle,mode] of [[0,'3d'],[1,'3d'],[0,'top'],[0,'front'],[0,'side']]){
     const scale=Math.min(w/1600,h/900)*zoom/100
@@ -138,6 +141,6 @@ test('Aerial presets clear both rails and dock and keep nine separate labels at 
       for(const prev of placed)assert.ok(Math.abs(tag.x-prev.x)>=108||Math.abs(tag.y-prev.y)>=34)
       placed.push(tag)
     }
-    assert.equal(placed.length,9)
+    assert.equal(placed.length,11)
   }
 })

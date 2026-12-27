@@ -2,8 +2,11 @@ import {Vector3,PerspectiveCamera,Raycaster,Box3,Vector2} from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {ease,STATIONS,clamp} from './simulation.js'
 import {LINES} from './layout.js'
-import {TRANSFER,SLOT} from './flow.js'
-import {SECTORS,sitePoint,chargeShot} from './campusPlan.js'
+import {TRANSFER,SLOT,upstream,PAINT_LEVEL} from './flow.js'
+import {HALLS,SECTORS,sitePoint,chargeShot} from './campusPlan.js'
+import {WORKSHOPS,stationAt,workshopShot,detailShot} from './workshopPlan.js'
+import {rackPose} from './equipment.js'
+import {lineAt} from './telemetry.js'
 import {aerialFrame} from './aerialLayout.js'
 // Display coordinates are Y-up. Blender and the factory arrangement use Z-up.
 const shots=[
@@ -92,9 +95,13 @@ export function createRig(canvas,onManual){
     const span=Math.max(w/(1.5*camera.aspect),h*.64)
     to([x,height*.46,-y],[x+span*.94,height+span*.71,-y+h*.5+span*1.49],duration)
   }
-  function visit({slot,sector},lane){
+  function visit({slot,sector,step},lane){
     // Cut between non-contiguous time samples instead of flying through machines.
     const duration=0
+    if(sector===10||sector===11){
+      const [at,eye]=workshopShot(sector,step,lane).map(sitePoint)
+      return to(at,eye,duration)
+    }
     if(sector===2||sector===3){
       const [at,eye]=SECTORS[sector].shots[1].map(sitePoint)
       at[2]-=lane*16;eye[2]-=lane*16
@@ -110,18 +117,34 @@ export function createRig(canvas,onManual){
     if(slot===5)return wheel(lane,duration)
     station(slot,lane,false,duration)
   }
+  let bearing=0
   function chase(p,dt,reset=false){
     const {x,y,yaw}=p
-    const a=Math.cos(yaw),b=Math.sin(yaw)
-    const target=[x+2.17*a,1.082,-y-2.17*b]
-    const eye=[x-6.66*a+4.18*b,3.274,-y+6.66*b+4.18*a]
-    const k=reset?1:1-Math.exp(-dt*11.9)
+    // Smooth heading changes in the bends without letting the camera lag
+    // metres behind the selected vehicle at the higher playback rates.
+    const delta=Math.atan2(Math.sin(yaw-bearing),Math.cos(yaw-bearing))
+    bearing=reset?yaw:bearing+delta*(1-Math.exp(-dt*16))
+    const a=Math.cos(bearing),b=Math.sin(bearing)
+    const lead=camera.aspect<1.5?.792:1.067
     flight=null
-    camera.position.lerp(vec(eye),k)
-    orbit.target.lerp(vec(target),k)
+    camera.position.set(x-8.522*a+4.92*b,3.67,-y+8.522*b+4.92*a)
+    orbit.target.set(x+lead*a,.747,-y-lead*b)
+  }
+  function equipment(s,duration=.87){
+    const rack=s.campus===5?rackPose(lineAt(s.t,s.stops,s.shopLane)):null
+    const pose=s.shopPart!=null?detailShot(s.campus,s.shopStep,s.shopPart,lineAt(s.t,s.stops,s.shopLane)):
+      workshopShot(s.campus,s.shopStep,s.shopLane,rack,s.selectedPlug)
+    const [target,eye]=pose.map(sitePoint)
+    // Scale the framing around the workpiece on a narrow browser.
+    if(camera.aspect<1.44){
+      const scale=Math.min(1.56,Math.pow(1.44/camera.aspect,.54))
+      for(let i=0;i<3;i++)eye[i]=target[i]+(eye[i]-target[i])*scale
+    }
+    to(target,eye,duration)
   }
   function standard(mode,options){
     if(mode==='3d'&&options.campus>0&&options.roof)return facade(options.campus)
+    if(mode==='3d'&&options.campus>0&&options.shopStep>=0)return equipment(options)
     if(options.campus>=0)return campus(options.campus,options.siteAngle,mode,1.37,null,options.selectedPlug)
     const {selected:i,selectedLine:line,single,explode,focus,zone:region}=options
     if(mode==='3d'){
@@ -175,6 +198,44 @@ export function createRig(canvas,onManual){
     }
     return hit
   }
+  function pickEquipment(x,y,s,campus){
+    const id=s.campus,meta=WORKSHOPS[id]
+    if(!meta||s.roof)return null
+    ray.setFromCamera(new Vector2(x/innerWidth*2-1,1-y/innerHeight*2),camera)
+    let nearest=Infinity,hit=null
+    function consider([x,y],[w,h,z],index,lane,plug=null,min=.016){
+      box.set(a.set(x-w/2,min,-y-h/2),b.set(x+w/2,z,-y+h/2))
+      if(!ray.ray.intersectBox(box,pt))return
+      const d=ray.ray.origin.distanceToSquared(pt)
+      if(d<nearest){hit={index,lane,plug};nearest=d}
+    }
+    if(id===6){
+      for(const {n,pedestal} of campus.charging){
+        const {x,y}=pedestal.position
+        consider([x,y+.581],[3.18,7.27,3.98],n<20?0:1,s.shopLane,n)
+      }
+      consider(meta.steps[2].at,meta.steps[2].extent,2,s.shopLane)
+    }else if(id===8){
+      for(const [j,c] of campus.testCars.entries())consider([c.pose.x,c.pose.y],meta.steps[j].extent,j,s.shopLane)
+    }else for(const lane of HALLS.includes(id)?[0,1]:[s.shopLane]){
+      const rack=id===5?rackPose(lineAt(s.t,s.stops,lane)):null
+      meta.steps.forEach(({extent},i)=>{
+        const at=stationAt(id,i,lane,rack)
+        // The rack view favours the working aisle, but the entire 12-column rack is selectable.
+        if(id===5&&i===0)at[0]=SECTORS[id].bounds[0]
+        if(id===5&&i===7){
+          if(s.shopStep>=0&&s.shopStep<2&&s.view==='3d')return
+          const z=lane?TRANSFER.top:PAINT_LEVEL
+          consider(at,[extent[0],extent[1],z+1.86],i,lane,null,z-.39)
+        }else if(id===5&&i===6){
+          if(s.shopStep>=0&&s.shopStep<2&&s.view==='3d')return
+          const height=upstream(lineAt(s.t,s.stops,lane)).elbowZ
+          consider(at,[5.4,5.4,height+1.96],i,lane,null,height-.79)
+        }else consider(at,extent,i,lane)
+      })
+    }
+    return hit
+  }
   function pickCampus(x,y){
     ray.setFromCamera(new Vector2(x/innerWidth*2-1,1-y/innerHeight*2),camera)
     let nearest=Infinity,hit=0
@@ -193,6 +254,6 @@ export function createRig(canvas,onManual){
     const x=STATIONS[5].x+1.48,z=-LINES[line]
     to([x,.932,z+1.143],[x+1.326,1.499,z+1.987],duration)
   }
-  const rig={camera,orbit,campus,facade,visit,pickCampus,chase,wheel,to,zone,line,station,explode,standard,follow,update,resize,pick,get isMoving(){return !!flight}}
+  const rig={camera,orbit,campus,equipment,pickEquipment,facade,visit,pickCampus,chase,wheel,to,zone,line,station,explode,standard,follow,update,resize,pick,get isMoving(){return !!flight}}
   return rig
 }

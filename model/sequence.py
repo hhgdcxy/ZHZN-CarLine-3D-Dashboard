@@ -3,8 +3,10 @@
 import bpy, math
 from mathutils import Vector
 def make_sequence(reel):
-    title='工艺联动 · 单车追溯'
-    scope='ev04-film'
+    plant_reel='title' in reel
+    title=reel.get('title','工艺联动 · 单车追溯')
+    scope='ev04-workshops' if plant_reel else 'ev04-film'
+    prefix='工艺 · ' if plant_reel else '追溯 · '
     source=bpy.data.scenes['纯电总装车间 · 04']
     park=bpy.data.scenes['新能源整车厂区 · 00']
     library=bpy.data.scenes['EV04 - Final Assembly']
@@ -43,21 +45,21 @@ def make_sequence(reel):
         film.eevee.taa_render_samples=24
         film.view_settings.look=source.view_settings.look
         film.view_settings.exposure=source.view_settings.exposure
-        film.render.filepath='//preview/EV00_'
+        film.render.filepath='//preview/Workshops_' if plant_reel else '//preview/EV00_'
         film.render.fps=30
         film.frame_start=1
         film.frame_end=reel['count']
-        film['单车编号']='EV-'+str(reel['id']).zfill(6)
+        if not plant_reel:film['单车编号']='EV-'+str(reel['id']).zfill(6)
         film['演示说明']='工序片段按观察节奏剪辑，工位间省略等待与部分移送。'
-        backdrop=collection('追溯 · 00 地坪与配套')
+        backdrop=collection(prefix+'00 地坪与配套')
         for col in source.collection.children:
-            if col.name.startswith(('01 ·','05 ·','B ·','A · TR','A · GL','A · EL')):
+            if not plant_reel and col.name.startswith(('01 ·','05 ·','B ·','A · TR','A · GL','A · EL')):
                 if col.name not in film.collection.children:film.collection.children.link(col)
         for o in park.objects:
-            if o.type=='LIGHT' or o.name.startswith(('园区 · CampusGround','园区 · AvenueTree','园区 · Evergreen','园区 · BridgePier','园区 · StreetLight')):
+            if o.type=='LIGHT' or o.name.startswith(('园区 · CampusGround','园区 · AvenueTree','园区 · Evergreen')) or not plant_reel and o.name.startswith(('园区 · BridgePier','园区 · StreetLight')):
                 share(backdrop,o)
         for o in source.objects:
-            if o.name.startswith(('Rack.','HighBay','PartsRack','Energy','Tracks','Rack','Rail.','Feeder')):share(backdrop,o)
+            if not plant_reel and o.name.startswith(('Rack.','HighBay','PartsRack','Energy','Tracks','Rack','Rail.','Feeder')):share(backdrop,o)
     def material(base,hexcolor):
         name=base.name+'-'+hexcolor[1:]
         tone=bpy.data.materials.get(name)
@@ -70,7 +72,7 @@ def make_sequence(reel):
             node.inputs['Base Color'].default_value=rgba
         return tone
     def spray(tone,slot,keys):
-        name='EV04 Film · '+str(slot)+' · '+tone.name
+        name=prefix+'喷涂 · '+str(slot)+' · '+tone.name
         coat=bpy.data.materials.get(name)
         if coat is None:
             coat=tone.copy()
@@ -103,10 +105,10 @@ def make_sequence(reel):
                 t.keyframe_insert(data_path='default_value',frame=frame)
         tree.animation_data.action[scope]=1
         return coat
-    cameras=collection('追溯 · 机位切换')
+    cameras=collection(prefix+'机位切换')
     for clip in reel['clips']:
         name=clip['name']
-        col=collection('追溯 · '+name)
+        col=collection(prefix+name)
         parts=[]
         edges={i:clip['streams'][key] for i,ch,key in clip['bindings'] if ch==10}
         for i,(parent,key,paint,v) in enumerate(clip['nodes']):

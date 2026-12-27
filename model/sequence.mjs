@@ -4,6 +4,10 @@ import {writeFileSync} from 'node:fs'
 import {createLayout} from '../src/layout.js'
 import {readLine,TAKT,vin,mix} from '../src/simulation.js'
 import {SLOT,TRANSFER,handover,colourOf} from '../src/flow.js'
+import {workshopShot} from '../src/workshopPlan.js'
+import {rackPose} from '../src/equipment.js'
+import {chargeShot} from '../src/campusPlan.js'
+import {detailCars} from './detailCars.mjs'
 
 const unit=createLayout()
 const {campus,infeed,cells}=unit
@@ -149,3 +153,83 @@ for(const [i,name,count,a,b,views] of shots){
 }
 const file={id:carId,colour:colourOf(carId),count:next-1,clips}
 writeFileSync('model/sequence.json',JSON.stringify(file))
+
+// This second edit covers parallel workshop processes. It is intentionally
+// separate from the single-VIN cut, whose clock and camera markers stay stable.
+clips.length=0
+next=1
+function view(id,step,offset,label,lens=32){
+  const [target,eye]=workshopShot(id,step,0,rackPose(readLine(0)),null)
+  return [offset,label,eye,target,lens]
+}
+function room(id,t0,t1,step=-1){
+  const opt={campus:id,shopStep:step,shopLane:0,view:'3d'}
+  unit.update(t0,opt)
+  return f=>{
+    const t=mix(t0,t1,f)
+    campus.update(t,[readLine(t),readLine(t,1)],opt)
+  }
+}
+function bridgeRoots(first){
+  return campus.routes.filter(e=>e.slot===first).map(e=>e.conveyor.parent)
+}
+// At six frames per simulated second the sockets complete at most .117 turns per frame.
+clip('10 · 电池包装配',[campus.zones[10]],450,room(10,0,74.99),[
+  [0,'电池双线',[70.13,141.22,17.17],[53,182.48,1.685],31],
+  view(10,0,32,'箱体扫描'),
+  [78,'吸具取件',[43.086,169.47,4.233],[40,175.69,2.139],31],
+  view(10,1,123,'模组入箱'),view(10,2,151,'铜排落位'),
+  view(10,3,174,'箱盖十轴锁付'),
+  [209,'箱盖第三轴',[72.217,173.708,1.648],[72,174.181,1.493],35],
+  view(10,4,244,'角部探针'),
+  [286,'工具分离',[58.321,169.904,4.156],[56,175,1.79],35],
+  [366,'电池托盘移送',[32.62,165.48,6.117],[52,174.98,1.593],34]
+],['20 ·'])
+clip('11 · 电驱装配',[campus.zones[11]],450,room(11,0,74.99),[
+  [0,'电驱双线',[-31.76,139.892,18.064],[-56,181,1.913],31],
+  view(11,0,40,'壳体定位'),
+  [89,'定子入壳',[-74.41,170.753,3.692],[-72,175.19,2.298],35],
+  view(11,2,129,'转子合装'),view(11,3,167,'端盖八轴'),
+  [195,'端盖第七轴',[-39.754,174.036,2.017],[-40,174.485,1.902],34],
+  view(11,4,222,'空载试转',39),view(11,4,250,'联轴器分离',29),
+  [300,'转子轴端',[-54.529,172.604,3.136],[-56,175,1.793],43],
+  [367,'电驱托盘移送',[-27.74,164.556,6.138],[-46.172,175.65,1.76],35]
+],['21 ·'])
+clip('01 · 冲压送料',[campus.zones[1],...bridgeRoots(SLOT.floor)],180,room(1,0,14.99),[
+  view(1,0,0,'开卷矫平'),view(1,1,35,'下模成形'),
+  [101,'三机同步送料',[94.13,57.48,15.97],[75,91,3.36],32]
+],['10 ·'])
+clip('02 · 焊装定位',[campus.zones[2],...bridgeRoots(SLOT.whiteBridge)],180,room(2,4,60.94),[
+  [0,'夹具定位',[-14.26,77.11,6.47],[-10,90,1.283],34],
+  [50,'门槛点焊',[-28.305,87.731,1.211],[-29.344,89.042,.789],51],
+  [120,'焊钳退出',[-46.812,84.127,3.771],[-50,90,1.237],34]
+],['11 ·'])
+clip('03 · 喷涂与光检',[campus.zones[3]],210,room(3,TAKT+5,TAKT+58,2),[
+  view(3,0,0,'表面预处理'),view(3,1,69,'旋杯喷涂',37),
+  view(3,2,153,'车身复扫')
+],['12 ·'])
+clip('05 · 转向与移库',[campus.zones[5],...bridgeRoots(SLOT.paintBridge)],420,room(5,0,74.99),[
+  [0,'B 线降层转向',[-128.7,-4.92,13.872],[-137,7.5,8.312],32],
+  [62,'伸叉取车',[-167.469,-11.53,4.513],[-174.25,-20.69,1.284],34],
+  [124,'上下层交叉',[-143.89,-15.27,10.951],[-159.631,1.66,8.534],30],
+  [201,'巷道移库',[-136.444,-3.161,11.363],[-143,-19.35,4.085],21],
+  [291,'入库交接',[-130.274,-9.982,8.463],[-122.25,-20.075,5.89],34]
+],['13 ·'])
+const site=(id,from,to)=>f=>unit.update(mix(from,to,f),{campus:id,shopLane:0})
+const [port,eye]=chargeShot(0)
+detailCars(campus)
+clip('06 · 补能枪位',[campus.charging[0].pedestal.parent],90,site(6,10,15),[
+  [0,'车棚与补能',[142,-58.931,14.61],[131.3,-19.908,1.1],34],[48,'充电接口',eye,port,30]
+],['15 ·'])
+clip('07 · 发运装载',[campus.carriers[0].tractor.parent],180,site(7,0,41.99),[
+  view(7,0,0,'双层装载核验'),[116,'扫描架回位',[171.08,-26.11,4.641],[180,-16.462,2.531],30]
+],['16 ·'])
+clip('08 · 整车试验',[campus.testCars[0].car.root.parent],120,site(8,77.9,80.6),[
+  [0,'试车计时门',[16.566,-130.786,6.64],[0,-116,1.4],30]
+],['09 ·'])
+clip('09 · 能源供应',[campus.fans[0].parent.parent],120,site(9,0,9),[
+  view(9,0,0,'循环冷却'),
+  [49,'储能舱热管理',[151.64,70.423,8.729],[147.4,76.644,3.721],31],
+  view(9,3,86,'配电母线')
+],['17 ·'])
+writeFileSync('model/workshops.json',JSON.stringify({title:'分区工艺 · 双线与物流',count:next-1,clips}))

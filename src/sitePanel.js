@@ -5,7 +5,7 @@ import {TAKT} from './simulation.js'
 import {stationPower,chargeStatus,chargeKW} from './charging.js'
 export {stationPower} from './charging.js'
 
-function pvPower(t,peak){
+export function pvPower(t,peak){
   const hour=mod((t+SHIFT.history)/3600+SHIFT.startHour,24)
   return peak*.842*Math.max(0,Math.sin((hour-6)/12*Math.PI))**1.38
 }

@@ -13,6 +13,7 @@ model/pose.json
 model/campus.json
 model/hub-motion.json
 model/sequence.json
+model/workshops.json
 preview/archive/
 dist/
 .env

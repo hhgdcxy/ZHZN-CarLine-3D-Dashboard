@@ -9,7 +9,8 @@ if not bpy.app.background:
 
 assembly='纯电总装车间 · 04'
 plant='新能源整车厂区 · 00'
-cutaway='工艺剖视 · 01–05'
+cutaway='工艺剖视 · 七区联线'
+shops='分区工艺 · 双线与物流'
 studio='整车精检 · EV 04'
 film='工艺联动 · 单车追溯'
 shots={'Blender':(assembly,1),'CH40':(assembly,3),'FN60':(assembly,6),
@@ -19,7 +20,17 @@ shots={'Blender':(assembly,1),'CH40':(assembly,3),'FN60':(assembly,6),
        'Cockpit':(studio,20),'Seats':(studio,21),'Power':(studio,22),
        'Operator':(assembly,23),'Forklift':(assembly,24),'Dispatch':(plant,25),
        'Charge':(plant,26),'Solar':(plant,27),'Track':(plant,28),'Gate':(plant,29),'Pedestal':(plant,30),
-       'Transfer':(film,598)}
+       'Transfer':(film,598),'Cutaway':(cutaway,16),
+       'BatteryHall':(cutaway,31),'DriveHall':(cutaway,32),
+       'LidTools':(cutaway,33),'MotorTest':(cutaway,34),
+       'Inbound':(plant,35),'Lift':(cutaway,36),
+       'InsertCells':(shops,136),'InsertRotor':(shops,594),
+       'PackSocket':(shops,219),'DriveSocket':(shops,670),
+       'RackExchange':(shops,1541),'Coating':(shops,1390),'PaintCheck':(shops,1427),
+       'RotaryLift':(shops,1500),'Crossing':(shops,1626),
+       'PressTransfer':(shops,1035),'WeldTip':(shops,1166),
+       'Coil':(shops,930),'Supply':(shops,1286),'Storage':(shops,1720),
+       'ESS':(shops,2344),'MeterBus':(shops,2383),'Loading':(shops,2051)}
 # Preserve the original linked PNG paths. Smaller WebP previews keep the
 # additional detail gallery light without reducing its pixel dimensions.
 original_png={'Blender','CH40','FN60','Campus','Press','Weld','Paint','Buffer','Transfer'}
@@ -38,11 +49,19 @@ if device and device!='CPU':
     for d in prefs.devices:d.use=d.type==device
     if not any(d.use for d in prefs.devices):raise RuntimeError('Missing Cycles device '+device)
 keys=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else list(shots)
+if 'WorkshopCuts' in keys:
+    keys.remove('WorkshopCuts')
+    reel=bpy.data.scenes[shops]
+    cuts=sorted(m.frame for m in reel.timeline_markers)
+    for index,(first,last) in enumerate(zip(cuts,cuts[1:]+[reel.frame_end+1]),1):
+        key='Cut%02d'%index
+        shots[key]=(shops,(first+last-1)//2)
+        keys.append(key)
 for name in keys:
     scene_name,number=shots[name]
     scene=bpy.data.scenes[scene_name]
     bpy.context.window.scene=scene
-    if scene_name==film:
+    if scene_name in (film,shops):
         scene.frame_set(number)
     elif scene_name==studio:
         scene.frame_set(number-16)

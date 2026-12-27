@@ -17,13 +17,13 @@ const sets=[
   ['precision','profiles','campus_common','campus_transport'],
   ['precision','profiles','campus_common','campus_body'],['precision','campus_common','campus_stamp'],
   ['precision','campus_common','campus_weld'],['precision','campus_common','campus_paint'],['precision','campus_common','campus_infra'],
-  ['distance']
+  ['precision','campus_common','power_shop'],['precision','campus_common','plant_tools'],['distance']
 ]
 const read=n=>readFileSync('model/'+n+'.py','utf8')
-const root=resolve('.').replaceAll('\\','/')
+const root=resolve(process.env.EV04_OUTPUT||'.').replaceAll('\\','/')
 const font=process.env.EV04_FONT||'C:/Windows/Fonts/msyhbd.ttc'
 const out=resolve('dist/build-ev04.py')
-for(const d of ['dist','preview','assets'])mkdirSync(d,{recursive:true})
+for(const d of ['dist',resolve(root,'preview'),resolve(root,'assets')])mkdirSync(d,{recursive:true})
 let code=`import bpy, json, os
 if not bpy.app.background:
     raise RuntimeError('Use Blender --background --factory-startup')
@@ -41,6 +41,7 @@ code+='\nplacements, signs, stationNames=json.loads(r\'\'\''+readFileSync('model
 code+='\nbayTarget,bayEye='+JSON.stringify(chargeShot(0))+'\nemptyTarget,emptyEye='+JSON.stringify(chargeShot(4))+'\nparkItems,parkSigns=json.loads(r\'\'\''+readFileSync('model/campus.json','utf8')+'\'\'\')\n'+read('park')
 code+='\nmotion=json.loads(r\'\'\''+readFileSync('model/hub-motion.json','utf8')+'\'\'\')\n'+read('motion')
 code+='\nsequence=json.loads(r\'\'\''+readFileSync('model/sequence.json','utf8')+'\'\'\')\n'+read('sequence')
+code+='\nmake_sequence(json.loads(r\'\'\''+readFileSync('model/workshops.json','utf8')+'\'\'\'))\n'
 code+='\n'+read('catalog')+'\n'+read('studio')
 code+=`
 bpy.context.window.scene=master

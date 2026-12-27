@@ -41,7 +41,7 @@ function finishGeometry(node,groups){
 export async function readAssets(){
   const library={}
   const loader=new GLTFLoader()
-  await Promise.all(['distance','vehicle','machines','facilities','structure','mech_detail','car_detail','powertrain','interior','inspection','line_equipment','marriage','hall_detail','campus_site','campus_hall','campus_transport','campus_body','campus_weld','campus_stamp','campus_paint','campus_infra','extras','wheel_detail','cradle'].map(async key=>{
+  await Promise.all(['distance','vehicle','machines','facilities','structure','mech_detail','car_detail','powertrain','interior','inspection','line_equipment','marriage','hall_detail','campus_site','campus_hall','campus_transport','campus_body','campus_weld','campus_stamp','campus_paint','campus_infra','power_shop','plant_tools','extras','wheel_detail','cradle'].map(async key=>{
     const gltf=await loader.parseAsync(await rawData(key),'')
     gltf.scene.updateMatrixWorld(true)
     for(const child of gltf.scene.children){

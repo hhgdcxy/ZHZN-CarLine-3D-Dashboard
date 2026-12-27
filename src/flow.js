@@ -12,6 +12,65 @@ export const colourOf=id=>paints[mod(id+3,paints.length)]
 export const colourAt=(s,slot)=>colourOf(vin(s,slot,s.line))
 export const TRANSFER={send:-105,from:-98.5,to:-87.55,receive:-83.13,queue:-75,top:6.617,low:.56}
 
+// Positions of the boundary skids are shared by both halls and the bridge.
+// The painted body route clears the 8.11 m stacker before its second turn.
+export const PAINT_LEVEL=9.34
+// Intersection of the final two overhead routes, in plant coordinates.
+export const CROSSING=[-160,7.5]
+export function crossingDistance(s){
+  const [x,y]=upstream(s).paint[2]
+  return Math.hypot(x-CROSSING[0],y-CROSSING[1])
+}
+// Solve against the actual eased vehicle motion so that a keyframe places
+// the centre of the selected skid exactly above or below the other track.
+export const crossingTimes=[0,1].map(line=>{
+  let low=0,high=TAKT
+  const axis=line?0:1
+  for(let j=0;j<32;j++){
+    const phase=(low+high)/2
+    if(upstream({line,phase,travel:0}).paint[2][axis]>CROSSING[axis])low=phase
+    else high=phase
+  }
+  return high
+})
+export function upstream(s){
+  const t=s.phase,north=s.line===1
+  const y=north?106:90,bufferY=north?7.5:-6
+  const cornerX=north?-137:-160
+  const {low,top}=TRANSFER
+  const raised=span(t,5,22),returning=span(t,47,60)
+  const advance=span(t,24,45)
+  const receive=span(t,1,20),rise=span(t,46,56)
+  const bufferLevel=north?top:PAINT_LEVEL
+  // The longer paint route uses two independent rotary transfer tables.
+  const turnOut=span(t,45,52),turnIn=span(t,29,37)
+  // A travels over B. B's rotary lift lowers at the elbow before the
+  // crossing, so either line may be held indefinitely without a conflict.
+  const turnZ=mix(PAINT_LEVEL,bufferLevel,turnIn)
+  return {
+    coilDeck:mix(1.752,top,raised-span(t,51,61)),
+    weldDeck:mix(low,top,raised-returning),
+    paintDeck:mix(low,PAINT_LEVEL,raised-returning),
+    inboundZ:mix(top,low,receive-rise),
+    bufferZ:mix(bufferLevel,low,receive-rise),
+    elbowZ:turnZ+(PAINT_LEVEL-bufferLevel)*span(t,53,69),
+    turnOut:-Math.PI/2*(1-span(t,4,14)+turnOut),turnIn:-Math.PI/2*(span(t,4,14)-turnIn),
+    floor:[33.23-17.23*span(t,24,55)-6*span(t,56,74),y,mix(1.752,top,raised),0],
+    fromWeld:[mix(-70,-82,advance),y,mix(low,top,raised),0],
+    white:[-82-6*span(t,4,37)-6*span(t,56,74),y,top,0],
+    fromPaint:[mix(-174,cornerX,advance),mix(y,71.43,span(t,52,75)),mix(low,PAINT_LEVEL,raised),-Math.PI/2*turnOut],
+    paint:[
+      [cornerX,mix(71.43,49.11,span(t,0,TAKT)),PAINT_LEVEL,-Math.PI/2],
+      [cornerX,mix(49.11,26.79,span(t,0,TAKT)),PAINT_LEVEL,-Math.PI/2],
+      [mix(cornerX,-185,span(t,38,74)),mix(26.79,bufferY,span(t,0,29)),turnZ,-Math.PI/2*(1-turnIn)]
+    ],
+    // The infeed skid clears the empty lift before it returns to the top.
+    toWeld:[10-8*advance-12*s.travel,y,mix(top,low,receive),0],
+    toPaint:[-94-8*advance-12*s.travel,y,mix(top,low,receive),0],
+    toBuffer:[-185+6*advance+4*s.travel,bufferY,mix(bufferLevel,low,receive),0]
+  }
+}
+
 // The PBS outlet loads the high bridge first, then returns empty before the
 // incoming skid advances. The receiving lift is at the upper stop across t=0.
 export function handover(s){
@@ -49,7 +108,9 @@ export function visitTime(id,visit,stops=[],lane=0){
 }
 
 export function traceWindow(id,index,stops=[],lane=0){
-  const visit=VISITS[index]
+  return visitWindow(id,VISITS[index],stops,lane)
+}
+export function visitWindow(id,visit,stops=[],lane=0){
   const at=visitTime(id,visit,stops,lane)
   if(!Number.isFinite(at)||at<0)return null
   const from=Math.max(0,visitTime(id,{...visit,phase:0},stops,lane))

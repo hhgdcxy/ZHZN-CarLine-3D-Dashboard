@@ -73,7 +73,7 @@ test('All 24 welding guns fire only on a closed pair of copper tips aligned with
           assert.ok(Math.abs(pose.y)>1.6)
         }
         if(!flash.visible)continue
-        const target=new Vector3(hand*(.075+.15*pose.point),side*.947,.769).applyMatrix4(c.nest.matrixWorld)
+        const target=new Vector3(hand*(.075+.15*pose.point),side*.995,.769).applyMatrix4(c.nest.matrixWorld)
         const contact=new Vector3(.68,0,0).applyMatrix4(arm.wrist.matrixWorld)
         near(contact.distanceTo(target),0)
         near(tip.position.z,0)

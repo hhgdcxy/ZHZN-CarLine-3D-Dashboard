@@ -1,26 +1,39 @@
 import {mix,span,clamp,paints,TAKT,pad,vin} from './simulation.js'
-import {SLOT,colourAt,colourOf,handover,TRANSFER} from './flow.js'
+import {SLOT,colourAt,colourOf,handover,TRANSFER,upstream,PAINT_LEVEL} from './flow.js'
 import {mod} from './routes.js'
+import {createPowerlines,powerReadings} from './powerline.js'
+import {inspection,rackMap,rackPose,stocked} from './equipment.js'
 const PI=Math.PI
 const metal='#bac9d0'
 const undercoat='#c8c6bc'
 const TOP=1.752
 const pressStroke=2.1
+export const rackCutaway=opt=>opt.campus===5&&opt.shopStep>=0&&opt.shopStep<2&&opt.view==='3d'&&!opt.roofOn
 export const pressCycle=15
 export function pressPose(t,lane=0){
-  const phase=mod(t+lane*7.5,pressCycle)
+  const phase=+mod(t+lane*7.5,pressCycle).toFixed(8)%pressCycle
   const p=phase/pressCycle
   const closure=span(p,.076,.267)-span(p,.357,.543)
   const travel=span(p,.584,.952)
   const name=p<.076?'板件定位':p<.267?'滑块下行':p<.357?'闭模保压':p<.543?'开模回升':p<.584?'取件确认':p<.952?'同步送料':'定位复核'
   const lift=pressStroke*(1-closure)
-  return {phase,closure,travel,lift,name,slide:TOP+.204+lift,formed:p>=.241}
+  const blade=span(phase,3.6,4.6)-span(phase,5,6)
+  return {phase,closure,travel,lift,name,blade,slide:TOP+.220+lift,formed:p>=.241}
 }
-const weldStart=.138,weldEnd=.793
+const weldStart=.138,weldEnd=.793,pulseOn=.234,pulseOff=.352
 export const E_POINTS=7
+const weldOffset=(id,hand,side)=>(id%3)*.017+(side>0?.016:0)+(hand>0?.011:0)
+export function weldPoint(id,n){
+  const gun=Math.floor(n/E_POINTS),index=n%E_POINTS
+  const hand=gun%2?1:-1,side=gun<2?-1:1
+  const pitch=(weldEnd-weldStart)/E_POINTS
+  const p0=weldStart+weldOffset(id,hand,side)+index*pitch
+  const p=p0+(pulseOn+pulseOff)*.5*pitch
+  return {gun,index,hand,side,phase:4+p*57,finished:4+(p0+pulseOff*pitch)*57,pose:weldPose(p,id,hand,side)}
+}
 export function weldPose(p,id,hand,side){
   // Each cap pair straddles the horizontal sill flange at z=.209 in the body frame.
-  const offset=(id%3)*.017+(side>0?.016:0)+(hand>0?.011:0)
+  const offset=weldOffset(id,hand,side)
   const approach=span(p,.022,.115)-span(p,.862,.969)
   const u=clamp((p-offset-weldStart)/(weldEnd-weldStart))*E_POINTS
   const point=Math.min(E_POINTS-1,Math.floor(u))
@@ -28,14 +41,15 @@ export function weldPose(p,id,hand,side){
   const f=span(local,.761,.904)
   const clampOn=span(local,.034,.21)-span(local,.482,.66)
   const active=u>0&&u<E_POINTS
-  const fire=active&&local>.234&&local<.352
+  const fire=active&&local>pulseOn&&local<pulseOff
   // The tool withdraws transversely between points. It never slides along a closed flange.
   const retreat=.124*(span(local,.661,.76)-span(local,.912,.998))
   const target=hand*(.075+.15*(point+Math.min(1,E_POINTS-point-1)*f))
   const x=mix(hand*.621,target,approach)
-  const y=side*mix(1.789,.947+retreat,approach)
-  const z=mix(1.561,.56+.209,approach)
-  const count=point+(local>=.352?1:0)
+  const y=side*mix(1.789,.995+retreat,approach)
+  // Lower while clear of the outer flange, and pull away before lifting.
+  const z=mix(1.561,.56+.209,span(p,.022,.09)-span(p,.89,.969))
+  const count=point+(local>=pulseOff?1:0)
   return {target,x,y,z,fire,active,count,opening:.091*(1-clampOn),clampOn,point,approach}
 }
 export function paintPass(p){
@@ -64,14 +78,88 @@ function body(kit,parent,colour=metal,outer=false){
 }
 export function createProcesses(rooms,kit){
   const {item,empty,sign,part,shade,robot}=kit
-  const updates={1:[],2:[],3:[],5:[]}
-  const pressLines=[],weldCells=[],booths=[],racks=[],stackers=[],products=[]
+  const updates={1:[],2:[],3:[],5:[],10:[],11:[]}
+  const powerlines=createPowerlines(rooms,kit,updates)
+  const pressLines=[],weldCells=[],booths=[],inspectionBars=[],racks=[],stackers=[],products=[]
+  function highTrack(row,x1,y1,x2,y2,height=PAINT_LEVEL){
+    const dx=x2-x1,dy=y2-y1
+    const count=Math.ceil(Math.hypot(dx,dy)/4.4)
+    for(let j=0;j<count;j++){
+      const f=(j+.5)/count
+      const parts=['ElevatedRolls']
+      if(height===PAINT_LEVEL)parts.push('GalleryTies')
+      else if(Math.abs(dx)>4)parts.push('GalleryPiers')
+      for(const name of parts){
+        item(row,name,x1+f*dx,y1+f*dy,height,Math.atan2(dy,dx)).scale.x=Math.hypot(dx,dy)/(4*count)
+      }
+    }
+  }
+  function liftAt(row,x,lane,id,key,label,high=false){
+    const frame=item(row,'SkidLiftFrame',x)
+    if(high)frame.scale.z=(PAINT_LEVEL+2.61)/9.22
+    const roller=item(row,'SkidLiftDeck',x)
+    sign(row,'room',(lane?'B':'A')+'   /   '+label,x,-1.836,8.733*frame.scale.z,3.94,.43)
+    updates[id].push((_,lines)=>{roller.position.z=upstream(lines[lane])[key]})
+  }
+  function paintTurn(row,lane,id){
+    const outgoing=id===3
+    if(!outgoing){
+      const gallery=empty(row)
+      updates[id].push((_,lines,opt)=>{gallery.visible=!rackCutaway(opt)})
+      row=gallery
+    }
+    const x=(lane?-137:-160)+(outgoing?134:145)
+    const y=outgoing?71.43-(lane?106:90):26.79-(lane?7.5:-6)
+    const slewingLift=!outgoing&&lane
+    highTrack(row,-37.03,0,x-2.745,0,slewingLift?TRANSFER.top:PAINT_LEVEL)
+    highTrack(row,x,Math.sign(y)*2.745,x,y)
+    const bearing=item(row,'TurnBearing',x,0,PAINT_LEVEL)
+    const table=item(bearing,'TurnCassette')
+    const shafts=slewingLift?item(row,'TurnRams',x,0,TRANSFER.top-.83):null
+    if(slewingLift)item(row,'TurnStand',x)
+    else item(row,'TurnSuspension',x,0,PAINT_LEVEL)
+    updates[id].push((_,lines)=>{
+      const u=upstream(lines[lane])
+      bearing.position.z=slewingLift?u.elbowZ:PAINT_LEVEL
+      if(shafts)shafts.scale.z=bearing.position.z-.762-shafts.position.z
+      table.rotation.z=outgoing?u.turnOut:u.turnIn
+    })
+  }
+  function ends(row,lane,id){
+    for(let j=-3;j<=3;j++)item(row,'Conveyor',j*10)
+    for(const side of [-1,1])item(row,'Conveyor',side*36.02).scale.x=.21
+    if(id===5){
+      liftAt(row,-40,lane,id,'bufferZ','涂装接车',!lane)
+      paintTurn(row,lane,id)
+      return
+    }
+    liftAt(row,40,lane,id,'inboundZ',id===2?'板件接收':'白车身接收')
+    highTrack(row,42.97,0,43.86,0,TRANSFER.top)
+    liftAt(row,-40,lane,id,id===2?'weldDeck':'paintDeck',id===2?'焊装出库':'涂装出库',id===3)
+    if(id===3)paintTurn(row,lane,id)
+    else highTrack(row,-43.86,0,-42.97,0,TRANSFER.top)
+  }
+  function placeBody(root,s,id,i,x){
+    if(i>0&&i<4){
+      root.position.set(x-20*s.travel,0,TRANSFER.low)
+      return
+    }
+    const u=upstream(s)
+    const [wx,wy,z,yaw]=id===2?(i?u.fromWeld:u.toWeld):(i?u.fromPaint:u.toPaint)
+    root.position.set(wx+(id===2?30:134),wy-(s.line?106:90),z)
+    root.rotation.z=yaw
+  }
   function pressLine(lane){
     const room=rooms[1]
     const row=empty(room,0,lane?8:-8)
     const coil=item(row,'SteelCoil',37.7,0,2.392)
-    item(row,'Decoiler',37.7,0,0,0,'#f5ad24')
-    for(const [x,w] of [[28.06,10.18],[9,8.37],[-9,8.37],[-30.95,15.92]]){
+    const reel=item(row,'Decoiler',37.7,0,0,0,'#f5ad24')
+    const knife=item(reel,'CoilKnife')
+    const side=lane?1:-1
+    liftAt(row,-40.77,lane,1,'coilDeck','批次送料')
+    highTrack(row,-43.86,0,-43.74,0,TRANSFER.top)
+    item(row,'SheetPocket',-35.18,2.09*side,0,lane?0:PI)
+    for(const [x,w] of [[28.06,10.18],[9,8.37],[-9,8.37],[-30.39,14.8]]){
       item(row,'FeedRolls',x,0,0).scale.x=w/10
     }
     const machines=[]
@@ -85,21 +173,22 @@ export function createProcesses(rooms,kit){
     }
     for(const y of [-4.252,4.252]){
       for(const x of [-38,-33,-28,-23,-18,-13,-8,-3,2,7,12,17,22,27,32,37]){
-        if(x===2||x===-18||x===17)continue
+        if(x===2||x===-18||x===17||(x<=-33&&y*side>0))continue
         item(row,'Fence',x,y,0,y>0?PI:0)
       }
     }
     const sheets=[]
-    for(const [i,x] of [30.3,18,0,-18,-35.9].entries()){
+    for(const [i,x] of [30.3,18,0,-18,-35.18].entries()){
       const blank=i<2?item(row,'SteelBlank'):null
       const formed=i>0?item(row,'StampedFloor'):null
-      const next=[18,0,-18,-35.9,-45.15][i]
+      const next=[18,0,-18,-35.18,-35.18][i]
       sheets.push({blank,formed,x,next})
     }
-    const line={row,coil,machines,sheets}
+    const line={row,coil,machines,sheets,knife}
     pressLines.push(line)
     updates[1].push(t=>{
       const k=pressPose(t,lane)
+      knife.position.z=-.062*k.blade
       const cycle=Math.floor((t+7.5*lane)/pressCycle)
       coil.rotation.y=-(cycle+k.travel)*4.65/1.618
       for(const m of machines)m.position.z=k.slide
@@ -110,8 +199,9 @@ export function createProcesses(rooms,kit){
           s.blank.position.set(x,0,TOP)
         }
         if(s.formed){
-          s.formed.visible=(i!==1||k.formed)&&(i!==4||x>-42.63)
-          s.formed.position.set(x,0,TOP)
+          s.formed.visible=i!==1||k.formed
+          const divert=i===4?span(k.phase,4.6,11.69):0
+          s.formed.position.set(x,side*5.44*divert,TOP-(i===4?1.19*span(k.phase,11.76,14.93):0))
           s.formed.scale.z=i===1?.16+.84*span(k.phase/pressCycle,.241,.267):1
         }
       }
@@ -127,8 +217,8 @@ export function createProcesses(rooms,kit){
     const room=rooms[2]
     const y=lane?8:-8
     const row=empty(room,0,y)
-    for(let i=-4;i<=4;i++){
-      item(row,'Conveyor',i*10,0,0)
+    ends(row,lane,2)
+    for(let i=-3;i<=3;i++){
       if(i%2===0)continue
       for(const s of [-1,1])for(const x of [-2.5,2.5])item(row,'Fence',i*10+x,s*4.26,0)
     }
@@ -157,7 +247,7 @@ export function createProcesses(rooms,kit){
           const pose=weldPose(p,id,hand,side)
           arm.aim(pose.x,pose.y,pose.z,.68)
           tip.position.z=pose.opening
-          flash.visible=pose.fire
+          flash.visible=pose.fire&&!lines[lane].hold
           flash.rotation.x=p*171
         }
       })
@@ -166,10 +256,8 @@ export function createProcesses(rooms,kit){
       const product=body(kit,row),slot=SLOT.weld+i
       products.push({lane,slot,product})
       updates[2].push((_,lines)=>{
-        const {travel}=lines[lane]
         product.root.userData.vin=vin(lines[lane],slot,lane)
-        product.root.position.set(x-20*travel,0,.56)
-        product.root.visible=Math.abs(product.root.position.x)<44.6
+        placeBody(product.root,lines[lane],2,i,x)
       })
     }
     for(const x of [-33,-24,-15,14,23,32]){
@@ -184,7 +272,7 @@ export function createProcesses(rooms,kit){
   function paintLine(lane){
     const room=rooms[3]
     const row=empty(room,0,lane?8:-8)
-    for(let j=-4;j<=4;j++)item(row,'Conveyor',j*10,0,0)
+    ends(row,lane,3)
     for(const [x,number,accent] of [[20,'PT-10  /  表面处理','#3a98bc'],[0,'PT-20  /  色漆喷涂','#16baaa'],[-20,'PT-30  /  漆面检查','#ffcf3a']]){
       const booth=item(row,x===-20?'LightTunnel':'PaintBooth',x,0,0,0,accent)
       sign(booth,'room',number,0,x===-20?-3.089:-3.312,x===-20?3.816:4.379,x===-20?5.192:6.622,.592)
@@ -196,9 +284,20 @@ export function createProcesses(rooms,kit){
         updates[3].push((_,lines)=>{
           const k=paintPass(lines[lane].p)
           bridge.position.x=k.x
-          spray.visible=k.spraying
+          spray.visible=k.spraying&&!lines[lane].hold
         })
       }else{
+        item(booth,'OpticTracks')
+        const bar=item(booth,'OpticBar')
+        const pulse=item(bar,'OpticScan')
+        const guard=item(booth,'OpticWindow')
+        inspectionBars.push({lane,bar,pulse,guard})
+        updates[3].push((_,lines,opt)=>{
+          guard.visible=!(opt.shopStep===2&&opt.shopLane===lane&&opt.view==='3d')
+          const verify=inspection(lines[lane])
+          bar.position.x=verify.at
+          pulse.visible=verify.scanning
+        })
         part(row,'Operator',-16.89,-3.316,.022,.418)
         part(row,'Cabinet',-22.86,-3.643,.04)
       }
@@ -209,8 +308,7 @@ export function createProcesses(rooms,kit){
       updates[3].push((_,lines)=>{
         const s=lines[lane],colour=colourAt(s,slot)
         product.root.userData.vin=vin(s,slot,lane)
-        product.root.position.set(x-20*s.travel,0,.56)
-        product.root.visible=Math.abs(product.root.position.x)<44.6
+        placeBody(product.root,s,3,i,x)
         const edge=i>2?3:i<2?-3:paintPass(s.p).edge
         product.coat(colour,edge)
       })
@@ -228,7 +326,7 @@ export function createProcesses(rooms,kit){
       const rack=item(deck,'BodyRack',-35.75+i*6.5,0,.019)
       for(let j=0;j<3;j++){
         const n=lane*36+i*3+j
-        const loaded=mod(n*31+16,11)>1
+        const loaded=stocked(n)
         racks.push({lane,n,loaded})
         if(!loaded)continue
         const stock=body(kit,rack,colourOf(n+18),true)
@@ -236,16 +334,20 @@ export function createProcesses(rooms,kit){
       }
     }
     const mast=item(deck,'BodyStacker',0,-side*3.282,.026)
+    item(deck,'RackTracks',0,-side*3.282,.004)
     const tray=item(mast,'BodyLift',0,0,1.127)
-    const carrier=body(kit,tray,colourOf(141+lane*8),true)
-    stackers.push({mast,tray,lane,carrier})
+    const forks=['ForkGuide','ForkSlide','ForkTongue'].map(name=>item(tray,name))
+    const carrier=body(kit,mast,colourOf(141+lane*8),true)
+    stackers.push({mast,tray,lane,carrier,forks})
     updates[5].push((_,lines)=>{
-      const s=lines[lane],u=s.phase/TAKT
-      mast.position.x=-29.25+52*(span(u,.04,.351)-span(u,.584,.914))
-      tray.position.z=.541+4.243*(span(u,.068,.324)-span(u,.613,.866))
+      const k=rackPose(lines[lane])
+      mast.position.x=k.x
+      tray.position.z=k.height
+      forks.forEach((f,i)=>{f.position.y=k.y*(i+1)/3})
+      carrier.root.position.set(0,k.loaded?k.y:side*3.282,Math.max(k.level,k.height))
+      for(const r of racks)if(r.lane===lane)r.loaded=stocked(r.n)||r.n%36===k.location
     })
-    for(let i=-4;i<4;i++)item(row,'Conveyor',i*10,0,0)
-    item(row,'Conveyor',36.02,0,0).scale.x=.21
+    ends(row,lane,5)
     const lift=item(row,'SkidLiftFrame',40,0,0)
     const deckRollers=item(lift,'SkidLiftDeck')
     sign(lift,'room',(lane?'B':'A')+'   /   车身出库',0,-1.836,8.733,3.867,.421)
@@ -256,8 +358,13 @@ export function createProcesses(rooms,kit){
         const s=lines[lane]
         const liftPose=slot===SLOT.outbound?handover(s):null
         if(liftPose)deckRollers.position.z=liftPose.sendZ
-        const x=liftPose?liftPose.sendX-TRANSFER.send+40:-40+j*10+s.travel*10
-        product.root.position.set(x,0,liftPose?liftPose.bodyOutZ:TRANSFER.low)
+        if(!j){
+          const [x,,z]=upstream(s).toBuffer
+          product.root.position.set(x+145,0,z)
+        }else{
+          const x=liftPose?liftPose.sendX-TRANSFER.send+40:-40+j*10+3*span(s.phase,25,45)+7*s.travel
+          product.root.position.set(x,0,liftPose?liftPose.bodyOutZ:TRANSFER.low)
+        }
         product.root.userData.vin=vin(s,slot,lane)
         product.coat(colourAt(s,slot))
       })
@@ -275,10 +382,10 @@ export function createProcesses(rooms,kit){
     paintLine(lane)
     buffer(lane)
   }
-  function update(t,lines){
-    for(const id of [1,2,3,5]){
+  function update(t,lines,opt={}){
+    for(const id of [1,2,3,5,10,11]){
       if(!rooms[id].visible)continue
-      for(const f of updates[id])f(t,lines)
+      for(const f of updates[id])f(t,lines,opt)
     }
   }
   // The aerial board can read a covered shop without rendering its interior.
@@ -314,9 +421,10 @@ export function createProcesses(rooms,kit){
       return [[key+'状态',k.coating],['本车喷涂进度',(100*k.coverage).toFixed(1)+'%'],
         ['色漆工位车号','EV-'+pad(vin(s,SLOT.paint+2,lane),6)],['表面处理','2 个工位'],['作业喷头','10 个 / 喷房'],['终检光廊','2 条']]
     }
-    const count=racks.filter(r=>r.loaded).length
+    if(id===10||id===11)return powerReadings(id,s)
+    const count=[...rackMap(a),...rackMap(b)].filter(Boolean).length
     return [['库存占用',count+' / '+racks.length+' 台'],['可用库位',racks.length-count+' 个'],['堆垛机',stackers.length+' 台'],
       ['A 线出口','EV-'+pad(vin(a,SLOT.outbound,0),6)],['B 线出口','EV-'+pad(vin(b,SLOT.outbound,1),6)],[key+'升降台',k.outlet]]
   }
-  return {update,status,readings,pressLines,weldCells,booths,racks,stackers,products}
+  return {update,status,readings,pressLines,weldCells,booths,inspectionBars,racks,stackers,products,powerlines}
 }

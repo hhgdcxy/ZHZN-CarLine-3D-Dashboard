@@ -114,22 +114,130 @@ for sy in (-1,1):
         for j in range(3):arrow(sx*23+j*7.65-7.65,sy*.618,0 if sy>0 else pi,2.584)
 for i in range(8):dash((-43+i*11,0),(-33+i*11,0),.018,.092,'safety',2.821)
 # Permanent north wall and light shelf.
-box((0,26.951,6.62),(88.021,.265,13.239),'enamel')
+box((0,26.951,4.306),(88.021,.265,8.612),'enamel')
+box((0,26.951,12.791),(88.021,.265,.897),'enamel')
 box((0,26.701,6.34),(87.98,.212,2.116),'spandrel')
 box((0,26.643,4.912),(87.99,.272,.346),'paint')
-box((0,26.606,10.432),(87.874,.384,3.764),'midnight')
 box((0,26.401,8.438),(87.874,.194,.371),'paint')
-box((0,27.151,8.391),(88,.219,2.183),'spandrel')
+box((0,27.151,7.94),(88,.219,1.256),'spandrel')
 for j in range(23):
     x=-43.78+3.98*j
     box((x,26.489,4.079),(.228,.35,8.159),'facade')
-    box((x,27.266,6.54),(.21,.29,13.07),'facade')
+    box((x,27.266,4.287),(.21,.29,8.574),'facade')
     if j%2==0:pilaster(x,26.31,.005,8.12,.24)
 for x in (-36,-20,20,36):entrance(x,26.27,5,3.892)
+# The north service gallery remains in the cutaway. Keep its lower edge above all loaded racks.
+for i,m in enumerate(('blue','red','satin')):
+    y=25.617+i*.253
+    rod((-43.023,y,7.841),(43.023,y,7.841),.092,m,8)
+    for s in (-1,1):
+        q=s*(43.196+i*.231)
+        pipe([(43.019*s,y,7.841),(q,y,7.698),(q,y,7.497),(q,y,.347)],.092,m,8)
+        box((q,y,.318),(.241,.239,.323),'iron')
+        for h in (1.791,4.936,7.218):
+            rod((q,y,h),(q,y,h+.074),.132,'titanium',8)
+for j in range(22):
+    x=(j-10.5)*3.976
+    box((x,25.917,7.694),(.151,1.209,.129),'iron')
+    beam((x,26.602,7.132),(x,25.469,7.712),.087,.079,'satin')
+    box((x,26.481,7.453),(.198,.206,.944),'zinc')
+    if j%2:
+        box((x,25.893,7.848),(.113,.963,.063),'titanium')
+        box((x,25.89,7.997),(.117,.96,.068),'iron')
+for s in (-1,1):
+    # A grated inspection ledge under the return-air louvers and a fixed ladder at the end.
+    box((s*32.123,25.943,8.196),(20.975,1.362,.163),'iron')
+    box((s*32.123,25.943,8.298),(20.926,1.323,.047),'satin')
+    handrail(s*31.52,25.319,8.321,19.437,0,.982)
+    handrail(s*21.783,25.906,8.322,1.139,1,.982)
+    box((s*32.123,25.254,8.384),(20.92,.047,.118),'safety')
+    for j in range(18):pad(s*(22.289+j*1.157),25.919,8.328,.062,1.218,'iron')
+    for x in (21.923,25.893,29.863,33.833,37.803,41.773):
+        box((s*x,25.799,7.468),(1.933,.403,.216),'iron')
+        box((s*x,25.784,7.346),(1.788,.264,.068),'ice')
+        for q in (-1,1):box((s*x+q*.667,25.591,7.6),(.086,.13,.19),'zinc')
+    for x in (24.796,31.898,38.966):
+        q=s*x
+        box((q,26.325,10.936),(5.574,.186,2.182),'paint')
+        box((q,26.201,10.938),(5.379,.132,1.981),'iron')
+        for i in range(8):
+            box((q,26.086,10.143+i*.226),(5.177,.198,.102),'satin',rot=Matrix.Rotation(.378,3,'X'))
+        for k in (-1,1):
+            box((q+k*1.057,26.023,10.941),(.098,.237,1.963),'zinc')
+        box((q,26.019,11.961),(5.493,.316,.092),'enamel')
+    for x in (41.579,42.332):
+        rod((x*s,25.264,.061),(x*s,25.264,9.271),.046,'safety',7)
+        box((x*s,25.264,.054),(.223,.208,.113),'iron')
+        for z in (1.308,3.479,5.65,7.19):
+            box((x*s,25.89,z),(.083,1.207,.087),'iron')
+    for j in range(25):
+        z=.386+j*.318
+        box((s*41.956,25.261,z),(.786,.061,.046),'safety')
+    # Material-coded service drops, wall cabinets and supply isolation valves.
+    for x in (11.133,28.026):
+        q=s*x
+        box((q,26.388,1.487),(1.844,.498,2.838),'iron')
+        box((q,26.083,1.496),(1.725,.177,2.682),'enamel')
+        box((q,25.98,1.502),(.051,.074,2.631),'iron')
+        box((q,26.088,2.909),(1.875,.418,.103),'paint')
+        for k in (-1,1):
+            box((q+k*.144,25.947,1.387),(.056,.111,.327),'graphite')
+            box((q+k*.455,25.974,2.163),(.482,.097,.244),'navy')
+            box((q+k*.455,25.913,2.166),(.324,.043,.121),'turquoise')
+            for j in range(4):box((q+k*.445,25.965,.563+j*.097),(.549,.068,.042),'satin')
+            rod((q+k*.481,26.219,2.917),(q+k*.481,26.219,4.444),.038,'satin',7)
+        for k,m in enumerate(('blue','red')):
+            a=q+s*(1.144+k*.277)
+            y=25.721+k*.219
+            pipe([(a,y,7.836),(a,y,7.127),(a,26.002,6.845),(a,26.002,.25)],.066,m,8)
+            for h in (1.188,1.509,3.282,5.789):
+                rod((a,26.002,h),(a,26.002,h+.098),.095,'iron',8)
+            rod((a,26.014,1.394),(a,25.762,1.394),.044,'iron',7)
+            box((a,25.744,1.394),(.192,.059,.064),'safety')
+            box((a,26.002,.216),(.191,.192,.266),'iron')
+    for x in (20,36):
+        # Gate number plaques, status lights and paired overhead cameras.
+        q=x*s
+        box((q,25.996,5.201),(2.077,.326,.46),'iron')
+        box((q,25.806,5.218),(1.891,.069,.304),'paint')
+        for k in (-1,1):
+            box((q+k*.731,25.743,5.219),(.228,.063,.133),'ice')
+        box((q,25.716,5.21),(.664,.217,.163),'navy')
+        box((q,25.581,5.217),(.411,.064,.079),'green')
+        box((q-2.299,25.861,5.392),(.132,.914,.137),'zinc')
+        box((q-2.299,25.452,5.267),(.317,.384,.218),'enamel')
+        rod((q-2.299,25.289,5.267),(q-2.299,25.153,5.227),.092,'lens',9)
+for j in range(23):
+    x=(j-11)*3.893
+    box((x,26.346,12.735),(.098,.221,.616),'zinc')
+    if j%2==0:
+        box((x,26.143,12.453),(2.724,.496,.133),'iron')
+        box((x,26.109,12.371),(2.531,.331,.061),'ice')
+box((0,26.432,13.026),(87.649,.271,.274),'iron')
+box((0,26.281,12.887),(87.617,.159,.107),'paint')
 for x in (-43.857,43.857):
     for y in (-23,-15.7,0,15.7,23):
         pilaster(x,y,0,3.5,.218)
 group('ShopShell')
+
+# Two clear openings in the PBS wall accommodate the elevated paint conveyors.
+for openings in (False,True):
+    panels=[(-44,-17.31),(-12.69,5.69),(10.31,44)] if openings else [(-44,44)]
+    for start,end in panels:
+        x=(start+end)*.5
+        box((x,26.951,10.477),(end-start,.265,3.731),'enamel')
+        box((x,26.606,10.477),(end-start,.384,3.731),'midnight')
+        box((x,27.151,9.002),(end-start,.219,.868),'spandrel')
+        for j in range(23):
+            q=-43.78+3.98*j
+            if start+.11<q<end-.11:box((q,27.266,10.822),(.21,.29,4.494),'facade')
+    if openings:
+        for x in (-15,8):
+            for s in (-1,1):
+                box((x+s*2.355,26.487,10.488),(.167,.426,3.78),'safety')
+                for j in range(6):box((x+s*2.355,26.265,8.863+j*.595),(.171,.042,.214),'iron')
+            box((x,26.508,12.428),(4.915,.419,.219),'safety')
+    group('BufferLintel' if openings else 'NorthLintel')
 
 # Detachable south elevation, end walls and roof with standing seams.
 for x in (-43.932,43.932):
@@ -171,6 +279,24 @@ for s in (-1,1):
         box((s*(6.153+2.44*j),-28.232,3.981),(.244,.401,6.729),'paint')
     for j in range(9):
         box((s*(29.482+j*1.671),-27.289,11.236),(.671,.512,1.211),'facade')
+    # Solar screens project from the curtain wall. Small connections tie the fins to the mullions.
+    for z in (4.391,6.902):
+        box((s*15.086,-28.314,z),(21.945,.318,.127),'zinc')
+        for j in range(5):
+            box((s*(15.118+j*2.412),-28.462,z),(.168,.223,.186),'iron')
+    for j in range(5):
+        box((s*(15.118+j*2.412),-28.421,5.647),(.147,.223,2.529),'enamel')
+    for z in (7.433,10.307):
+        box((s*32.082,-27.642,z),(22.463,.586,.101),'zinc')
+        for j in range(7):
+            beam((s*(21.691+j*3.389),-27.3,z-.267),(s*(21.691+j*3.389),-27.853,z),.081,.074,'iron')
+    for q in (27.711,41.747):
+        x=s*q
+        rod((x,-27.671,.24),(x,-27.671,7.319),.137,'zinc',9)
+        for z in (.523,3.713,7.162):box((x,-27.393,z),(.348,.799,.112),'iron')
+        box((x,-27.578,.196),(.502,.632,.38),'graphite')
+        box((x,-27.849,3.69),(.392,.181,.249),'iron')
+        box((x,-27.953,3.694),(.276,.063,.146),'ice')
 entrance(0,-27.22,5.771,4.592,True)
 box((0,-27.535,10.16),(39.44,.817,4.91),'midnight')
 box((0,-28.036,7.714),(40.197,.61,.476),'paint')

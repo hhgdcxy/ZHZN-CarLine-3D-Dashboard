@@ -1,8 +1,11 @@
 import {createInspection} from './studio.js'
 import {entryView,backAction,locationTrail,renderTrail} from './navigation.js'
-import {VISITS,transferStatus} from './flow.js'
-import {pickTrace,traceStrip} from './trace.js'
-import {SECTORS,PARK_TOUR,sectorCode,trackStart} from './campusPlan.js'
+import {transferStatus} from './flow.js'
+import {pickTrace,pickComponentTrace,traceVisit,traceStrip} from './trace.js'
+import {SECTORS,HALLS,PARK_TOUR,sectorCode} from './campusPlan.js'
+import {WORKSHOPS,isWorkshop,mainStep,shopLink,shopHash} from './workshopPlan.js'
+import {createWorkshopBoard,workshopBar} from './workshop.js'
+import {workshopCycle} from './workshopData.js'
 import {lapPoint} from './routes.js'
 import {siteStats,siteBar,siteRows,panelTitle} from './sitePanel.js'
 import {createAerialBoard,aerialBar} from './aerial.js'
@@ -25,12 +28,12 @@ const display=(id,yes)=>$(id).hidden=!yes
 const emptyFilter=()=>({query:'',rework:false,page:0})
 const defaults=()=>({historyFilter:emptyFilter(),t:108,speed:4,playing:true,scenario:0,selected:0,selectedLine:0,
   campus:-1,siteAngle:0,sitePanel:true,aerialBoard:true,manualBird:false,shopLane:0,powerHours:6,selectedPlug:null,
-  assemblyBoard:true,chase:false,trace:null,recordId:null,recordTool:'pack',
+  assemblyBoard:true,chase:false,shopStep:-1,shopPart:null,followEquipment:false,trace:null,recordId:null,recordTool:'pack',
   board:true,zone:0,view:'3d',lineView:false,single:false,focus:false,roof:false,layers:false,tour:false,guide:false,
   split:false,show:[true,true,true,true],clean:false,explode:false,detail:'Pack',follow:false,
   hub:false,hubEnd:null,stops:[],torque:'pack',inspect:'',axis:null,tourTime:0,tourIndex:-1,chosen:false,hold:null})
 const state=defaults()
-let world,rig,engine,inspection,showAerial,scale=1,W,H,dirty=true,lastPaint=-1
+let world,rig,engine,inspection,showAerial,showWorkshop,scale=1,W,H,dirty=true,lastPaint=-1
 let exp=0,levels=[0,0,0,0],lastUI=0,priorPlay=true,selectedPart='',last=0,dragging=false
 const buttons=arr=>arr.join('')
 const rows=[],nodes=[]
@@ -100,6 +103,8 @@ function size(){
 }
 function closePop(){
   display('menu',false);display('about',false)
+  $('campusnav').classList.remove('open')
+  $('shopMenu').setAttribute('aria-expanded','false')
   $('brand').setAttribute('aria-expanded','false')
   $('stations').setAttribute('aria-expanded','false')
 }
@@ -123,35 +128,42 @@ function refresh(){
   const s=state
   const outdoors=s.campus>=0
   const aerial=s.campus===0&&s.aerialBoard
+  const workshop=isWorkshop(s.campus)&&!s.trace
+  const shopBoard=workshop&&s.sitePanel
   const siteData=s.campus===0?s.aerialBoard:s.sitePanel
   toggle($('ui'),'in-campus',outdoors)
   toggle($('ui'),'aerial-board',aerial)
+  toggle($('ui'),'in-workshop',workshop)
   display('campusBoard',aerial)
+  display('workshopBoard',shopBoard)
+  display('shopMenu',workshop)
+  display('siteChase',!workshop||s.campus===8)
   display('board',s.board)
   document.title=outdoors?(s.campus===0?$('aerialHeading').textContent:SECTORS[s.campus].name+' · 新能源整车工厂'):$('title').querySelector('h1').textContent
   $('plant').setAttribute('aria-label',outdoors?'可旋转缩放的新能源整车工厂 · '+SECTORS[s.campus].name:'可旋转缩放的双线纯电总装车间')
   const dataButton=document.querySelector('[data-act="board"]')
-  text('siteAngle',s.siteAngle?'区域全景':s.campus===0?'切换方向':s.campus===8?'计时门':
+  text('siteAngle',s.campus===0?'切换方向':s.siteAngle?'返回全景':s.campus===8?'计时门':HALLS.includes(s.campus)?'工位特写':
     s.campus===6&&s.selectedPlug!==null?String(s.selectedPlug+1).padStart(2,'0')+' 号枪':'近景')
-  dataButton.textContent=outdoors?'厂区数据':'数据看板'
+  dataButton.textContent=workshop?(HALLS.includes(s.campus)?'车间数据':'区域数据'):outdoors?'厂区数据':'数据看板'
   const cover=document.querySelector('[data-act="roof"]')
   cover.textContent=outdoors?'厂房外观':'屋架'
-  cover.hidden=outdoors&&s.campus>5
+  cover.hidden=outdoors&&s.campus>0&&s.campus!==4&&!HALLS.includes(s.campus)
   text('aboutTitle',outdoors?'新能源整车工厂':'纯电总装车间')
-  html('aboutText',outdoors?'九个分区 · 八段跨厂输送连廊<br>鸟瞰看板使用全厂仿真数据。点击车间查看分区，点击下线车号查看质检明细。':'172 米双线厂房 · 24 台机械臂<br>每条线 8 个工位，节拍 75 秒。看板使用模拟数据，按所选产线显示。')
+  html('aboutText',outdoors?'十一个分区 · 七个生产区域<br>点击厂房进入专属看板。选择工位切换镜头，点击工艺时间轴暂停查看对应动作。读数均为本地仿真。':'172 米双线厂房 · 24 台机械臂<br>每条线 8 个工位，节拍 75 秒。看板使用模拟数据，按所选产线显示。')
   text('aboutPick',outdoors?'单击建筑':'双击工位')
   text('aboutAction',outdoors?'查看分区':'进入单机')
   traceStrip($('vinTrace'),s.trace)
   active($('siteTrace'),!!s.trace)
-  text('siteTrace',s.trace?'退出追溯':'单车追溯')
-  display('sitePanel',s.campus>0&&s.sitePanel)
+  const kits=s.campus===10||s.campus===11
+  text('siteTrace',s.trace?'退出追溯':kits?'配套追溯':'单车追溯')
+  $('siteTrace').title=s.trace?'返回原工位和时间':kits?'按当前配套车号查看电池、电驱和总装合装':'从白车身开始，复盘同一车号的十个生产节点'
+  display('sitePanel',s.campus===4&&s.sitePanel)
   if(outdoors){
-    if(s.campus>0&&s.sitePanel&&$('sitePanel').dataset.area!==String(s.campus)){
+    if(s.campus===4&&s.sitePanel&&$('sitePanel').dataset.area!==String(s.campus)){
       $('sitePanel').dataset.area=s.campus
       html('sitePanel',panelTitle(s.campus))
     }
     $$('#campusnav button').forEach(el=>active(el,+el.dataset.sector===s.campus))
-    active($('siteAngle'),s.siteAngle)
     active($('siteChase'),s.chase)
     active(document.querySelector('[data-act="bird"]'),s.campus===0)
   }
@@ -159,10 +171,10 @@ function refresh(){
   const trail=locationTrail(s)
   renderTrail($('locationTrail'),trail)
   toggle($('place'),'deep',trail.length>2)
-  toggle($('ui'),'has-board',s.board||aerial)
+  toggle($('ui'),'has-board',s.board||aerial||shopBoard)
   toggle($('ui'),'isolated',s.single)
   toggle($('ui'),'clean',s.clean)
-  toggle($('shade'),'off',!(s.board||aerial)||s.clean)
+  toggle($('shade'),'off',!(s.board||aerial||shopBoard)||s.clean)
   display('restore',s.clean)
   display('layerPanel',s.layers)
   display('guideCard',s.guide)
@@ -229,18 +241,19 @@ function updateStats(){
   if(s.campus>=0){
     const stats=siteStats(s,world.campus)
     const aerial=s.campus===0&&s.aerialBoard
-    html('siteInfo',s.trace?traceReading(s,line):aerial?aerialBar(stats,world.campus):siteBar(stats))
+    const data=isWorkshop(s.campus)&&!s.trace&&s.sitePanel?showWorkshop(s,stats):null
+    html('siteInfo',s.trace?traceReading(s,line):aerial?aerialBar(stats,world.campus):data?workshopBar(s,data):siteBar(stats))
     if(aerial)showAerial(s,stats)
-    else if(s.campus>0&&s.sitePanel)$('sitePanel').querySelector('.siteRows').innerHTML=siteRows(stats.items)
+    else if(s.campus===4&&s.sitePanel)$('sitePanel').querySelector('.siteRows').innerHTML=siteRows(stats.items)
   }
   if(s.board)showPanels(s,line,totals,rows,nodes)
 }
 
 function traceReading(s,line){
-  const {index,from,end}=s.trace
+  const {from,end}=s.trace
   const seconds=Math.max(0,end-s.t)
-  const step=VISITS[index]
-  const status=step.sector===5?transferStatus(line,step.slot):'单车工序'
+  const step=traceVisit(s.trace)
+  const status=step.sector===5?transferStatus(line,step.slot):s.t>s.trace.origin.t?'后续预演':s.trace.component?'配套工序':'单车工序'
   return '<span>仿真时钟 <b>'+stamp(s.t)+'</b></span><span>'+status+' <b>'+step.name+'</b></span>'+
     '<span>当前工序 <b>'+(s.t-from).toFixed(1)+' s</b></span><span>剩余 <b>'+seconds.toFixed(1)+' s</b></span>'+
     '<span>选择上方节点或拖动滑条回放</span>'
@@ -248,7 +261,7 @@ function traceReading(s,line){
 function openVisit(trace,index){
   const win=trace.windows[index]
   if(!win)return
-  const s=state,visit=VISITS[index]
+  const s=state,visit=traceVisit({...trace,index})
   if(visit.sector)area(visit.sector,1,null)
   else station(visit.slot,trace.lane)
   Object.assign(s,{trace:{...trace,index,...win},t:win.at,playing:false,selectedLine:trace.lane,
@@ -267,17 +280,22 @@ function leaveTrace(){
   }else if(origin.lineView)showLine(origin.selectedLine)
   else setZone(origin.zone,.93)
   Object.assign(s,origin)
+  if(s.chase)rig.chase(trackCar(),0,true)
+  else if(s.campus>0&&s.shopStep>=0&&!s.roof)rig.equipment(s)
+  syncShopLink()
   syncClock()
 }
 function startTrace(stored=false){
   const s=state
-  const trace=stored?pickTrace(s,s.selectedLine,s.recordId):pickTrace(s)
-  const first=trace.windows.findIndex(Boolean)
-  if(first<0){notice('开屏前的仿真记录没有回放画面。');return}
-  trace.origin={...s,trace:null,chase:false,follow:false,hub:false,hubEnd:null,tour:false,view:'3d'}
+  const kits=s.campus===10||s.campus===11
+  const trace=stored?pickTrace(s,s.selectedLine,s.recordId):kits?pickComponentTrace(s):pickTrace(s,HALLS.includes(s.campus)&&s.shopLane?1:undefined)
+  const first=trace.startIndex>=0?trace.startIndex:trace.windows.findIndex(Boolean)
+  if(first<0){notice(trace.skipped?.includes('联锁中')?'该车号的后续工序正在等待联锁解除。':'开屏前的仿真记录没有回放画面。');return}
+  trace.origin={...s,trace:null,follow:false,hub:false,hubEnd:null,tour:false,view:'3d'}
   openVisit(trace,first)
 }
 function manual(){
+  state.followEquipment=false
   if(state.campus===0)state.manualBird=true
   if(state.chase||state.tour||state.follow||state.view!=='3d'){
     state.chase=false
@@ -303,23 +321,64 @@ function clearMovement(){
 }
 function exitSite(){
   if(state.campus<0)return
-  Object.assign(state,{campus:-1,chase:false,roof:false,board:state.assemblyBoard})
+  Object.assign(state,{campus:-1,chase:false,shopStep:-1,shopPart:null,followEquipment:false,roof:false,board:state.assemblyBoard})
+  syncShopLink()
 }
 function frameBird(duration){
   state.manualBird=false
   rig.campus(0,state.siteAngle,state.view,duration,state.aerialBoard?{width:W,height:H}:null)
 }
+function syncShopLink(){
+  const s=state
+  if(s.trace||s.tour||location.hash==='#studio')return
+  const hash=isWorkshop(s.campus)?shopHash(s.campus,s.shopStep,s.shopLane,s.selectedPlug,s.shopPart):s.campus<0?'#assembly':''
+  if(location.hash!==hash)history.replaceState(history.state,'',location.href.split('#')[0]+hash)
+}
+function trackCar(){
+  const car=world.campus.testCars[Math.max(0,state.shopStep)]
+  return lapPoint(state.t+car.offset,car.lane)
+}
+function focusShop(index,lane=state.shopLane,plug=null,duration=.87,part=null){
+  const s=state
+  if(!isWorkshop(s.campus))return
+  if(index<0){area(s.campus,0,duration);return}
+  clearMovement()
+  Object.assign(s,{shopStep:index,shopLane:lane,siteAngle:1,chase:s.campus===8,
+    shopPart:part,followEquipment:s.campus===5&&index===1||part!=null&&(s.campus===10||s.campus===11),roof:false})
+  if(s.campus===6)s.selectedPlug=plug
+  if(s.chase)rig.chase(trackCar(),0,true)
+  else rig.equipment(s,duration)
+  syncShopLink()
+}
+function seekShop(d){
+  const s=state
+  const cycle=workshopCycle(s,siteStats(s,world.campus),world.campus)
+  if(!cycle)return
+  const restart=d.restart!==undefined
+  const still=d.highlight!==undefined?cycle.highlight:null
+  const next=still?still.time:restart?cycle.from:d.event!==undefined?+d.event:cycle.entries[+d.phase]?.time
+  if(!(next>=0&&Number.isFinite(next)))return
+  s.t=next;s.tour=false;s.playing=restart
+  syncClock()
+  if(still)focusShop(still.step,s.shopLane,still.plug,.55,s.shopPart)
+}
 function area(index,angle=0,duration=1.45,keepTour=false){
   if(index===4&&!keepTour){setZone(0);return}
   const s=state
+  const entering=s.campus!==index
   if(!keepTour)clearMovement()
   leaveLayers()
-  Object.assign(s,{campus:index,siteAngle:angle,guide:false,single:false,focus:false,
+  Object.assign(s,{campus:index,siteAngle:angle,shopStep:-1,shopPart:null,followEquipment:false,guide:false,single:false,focus:false,
     view:'3d',roof:index===0,board:false,chase:false,follow:false})
+  if(entering&&isWorkshop(index))s.sitePanel=true
+  if(duration===null)return
   if(index===0){
-    if(location.hash==='#assembly')history.replaceState(history.state,'',location.href.split('#')[0])
     frameBird(duration)
-  }else if(duration!==null)rig.campus(index,angle,'3d',duration,null,s.selectedPlug)
+  }else if(angle&&isWorkshop(index)&&index!==8){
+    const step=index===6&&s.selectedPlug!=null?Math.floor(s.selectedPlug/20):mainStep(index)
+    focusShop(step,s.shopLane,s.selectedPlug,duration)
+  }else rig.campus(index,angle,'3d',duration,null,s.selectedPlug)
+  syncShopLink()
 }
 function setZone(index,duration){
   exitSite();clearMovement();leaveLayers()
@@ -345,7 +404,8 @@ function returnTo(destination){
     // A close-up temporarily hides the rails. Restore the user's dashboard
     // setting when navigating up, even if the camera started on a trace.
     if(destination==='home'){s.clean=false;area(0)}
-    if(destination==='sector')area(campus)
+    if(destination==='sector'||destination==='shopLine')area(campus)
+    if(destination==='shopStation')focusShop(s.shopStep)
     if(destination==='assembly')setZone(0)
     if(destination==='line')showLine(selectedLine)
     if(destination==='station'){
@@ -413,6 +473,8 @@ async function act(key){
       else setZone(0)
       break
     case 'bird':area(0);break
+    case 'shopStation':focusShop(s.shopStep);break
+    case 'shopOverview':area(s.campus);break
     case 'plantState':{
       const stop=holdAt(s.t,s.stops)
       if(!stop){area(4);break}
@@ -424,9 +486,8 @@ async function act(key){
     case 'angle':area(s.campus,1-s.siteAngle,.97);break
     case 'chase':
       if(s.chase){area(8,1);break}
-      area(8,1)
-      s.chase=true
-      rig.chase(lapPoint(s.t+trackStart),0,true)
+      if(s.campus!==8)area(8)
+      focusShop(Math.max(0,s.shopStep))
       break
     case 'overview':case 'all':
       setZone(0);break
@@ -554,9 +615,38 @@ function interactions(){
     if(!b)return
     if(b.id==='stations'){showMenu('menu','stations');return}
     if(b.id==='brand'){showMenu('about','brand');return}
+    if(b.id==='shopMenu'){
+      const open=!$('campusnav').classList.contains('open')
+      closePop()
+      toggle($('campusnav'),'open',open)
+      b.setAttribute('aria-expanded',String(open));return
+    }
     const d=b.dataset
     if(d.destination){returnTo(d.destination);return}
-    if(d.shoplane!==undefined){state.shopLane=+d.shoplane;updateStats();return}
+    if(d.shoplane!==undefined){
+      state.shopLane=+d.shoplane
+      if(isWorkshop(state.campus)&&state.shopStep>=0)focusShop(state.shopStep,state.shopLane,null,.87,state.shopPart)
+      syncShopLink();refresh();return
+    }
+    if(d.equipment!==undefined){closePop();focusShop(+d.equipment);refresh();return}
+    if(d.weld!==undefined){
+      const shopStep=state.shopStep<0?mainStep(2):state.shopStep
+      const s={...state,shopStep,shopPart:+d.weld}
+      const {time}=workshopCycle(s,siteStats(s,world.campus),world.campus).highlight
+      if(!Number.isFinite(time))return
+      closePop()
+      state.t=time;state.playing=false;syncClock()
+      focusShop(shopStep,state.shopLane,null,.51,+d.weld)
+      refresh();return
+    }
+    if(d.driver!==undefined||d.rack!==undefined){
+      closePop()
+      const part=+(d.driver??d.rack)
+      focusShop(d.driver!==undefined?3:0,state.shopLane,null,.61,part===state.shopPart?null:part)
+      refresh();return
+    }
+    if(d.socket!==undefined){closePop();focusShop(+d.socket<20?0:1,state.shopLane,+d.socket);refresh();return}
+    if(d.phase!==undefined||d.restart!==undefined||d.event!==undefined||d.highlight!==undefined){seekShop(d);refresh();return}
     if(d.hours!==undefined){state.powerHours=+d.hours;updateStats();return}
     if(d.plug!==undefined){
       state.selectedPlug=state.selectedPlug===+d.plug?null:+d.plug
@@ -622,8 +712,9 @@ function interactions(){
     if(d.st!==undefined)station(+d.st)
     if(d.view){
       state.view=d.view;state.tour=state.follow=state.hub=state.chase=false;state.hubEnd=null
-      if(state.trace&&d.view==='3d')rig.visit(VISITS[state.trace.index],state.trace.lane)
+      if(state.trace&&d.view==='3d')rig.visit(traceVisit(state.trace),state.trace.lane)
       else if(state.campus===0)frameBird(1.1)
+      else if(d.view==='3d'&&state.campus>0&&state.shopStep>=0)focusShop(state.shopStep,state.shopLane,state.selectedPlug,.87,state.shopPart)
       else rig.standard(d.view,state)
     }
     if(d.scenario!==undefined)scenario(+d.scenario)
@@ -666,14 +757,21 @@ function interactions(){
     if(e.code==='KeyF')act('full')
     if(e.code==='KeyH')act('clean')
     if(e.key==='Escape'){
-      if(!$('menu').hidden||!$('about').hidden){closePop();return}
+      if(!$('menu').hidden||!$('about').hidden||$('campusnav').classList.contains('open')){closePop();return}
       if(state.inspect&&state.board){state.inspect='';refresh();return}
       const action=backAction(state)
       if(action)act(action)
       return
     }
     if(e.key==='0'){closePop();act('campus')}
-    if(/^[1-8]$/.test(e.key)){closePop();station(+e.key-1);refresh()}
+    if(/^[1-8]$/.test(e.key)){
+      const i=+e.key-1,shop=WORKSHOPS[state.campus]
+      if(shop&&!shop.steps[i])return
+      closePop()
+      if(shop)focusShop(i)
+      else station(i)
+      refresh()
+    }
   })
   let start,clickTimer
   const canvas=$('plant')
@@ -681,6 +779,10 @@ function interactions(){
   canvas.addEventListener('pointerup',e=>{
     if(inspection.active||!start||e.button!==0||state.clean||state.layers||state.single||state.hub||Math.hypot(e.clientX-start[0],e.clientY-start[1])>5)return
     if(state.campus>=0){
+      if(isWorkshop(state.campus)&&!state.trace){
+        const hit=rig.pickEquipment(e.clientX,e.clientY,state,world.campus)
+        if(hit){focusShop(hit.index,hit.lane,hit.plug);refresh();return}
+      }
       const sector=rig.pickCampus(e.clientX,e.clientY)
       if(sector&&sector!==state.campus){area(sector);refresh()}
       return
@@ -824,7 +926,8 @@ function animate(now){
     }
   }
   const transition=exp!==(s.explode?1:0)||levels.some(v=>v!==(s.split?1:0))
-  if(s.chase)rig.chase(lapPoint(s.t+trackStart),dt,dragging||!s.playing)
+  if(s.chase)rig.chase(trackCar(),dt,dragging||!s.playing)
+  if(s.followEquipment&&s.campus>0&&!s.trace&&!s.roof&&s.view==='3d'&&!rig.isMoving)rig.equipment(s,0)
   rig.update(dt,s.tour&&s.playing)
   if(!dirty&&!transition&&!s.playing&&!rig.isMoving&&lastPaint===s.t){
     requestAnimationFrame(animate)
@@ -832,7 +935,8 @@ function animate(now){
   }
   exp=clamp(exp+(s.explode?1:-1)*dt*1.34)
   levels=levels.map((n,i)=>clamp(n+(s.split?1:-1)*dt*(1+.112*i)))
-  world.update(s.t,{...s,transfer:s.trace&&VISITS[s.trace.index].sector===5,explode:ease(exp),levels:levels.map(ease),roofOn:s.roof})
+  const transfer=s.trace?traceVisit(s.trace).sector===5:s.campus===5&&s.shopStep===4&&!s.roof
+  world.update(s.t,{...s,transfer,selectedLine:transfer&&!s.trace?s.shopLane:s.selectedLine,explode:ease(exp),levels:levels.map(ease),roofOn:s.roof})
   if(s.layers){
     world.walls.visible=s.show[1]
     world.log.visible=world.rails.visible=s.show[2]
@@ -847,13 +951,18 @@ function animate(now){
 }
 function openEntry(initial=false){
   const view=entryView(location.hash)
+  const shop=shopLink(location.hash)
   closePop()
   // A direct studio link needs a home view underneath it. In-app inspection
   // keeps the current camera and simulation state for the return trip.
   if(!initial&&view==='studio'){inspection.open();return}
   if(inspection.active)inspection.close()
   state.clean=false
-  if(view==='assembly'){
+  if(shop){
+    state.shopLane=shop.lane
+    area(shop.id,0,0)
+    if(shop.step>=0)focusShop(shop.step,shop.lane,shop.plug??null,initial?0:.87,shop.part??null)
+  }else if(view==='assembly'){
     setZone(0,initial?0:undefined)
     state.board=true
     state.inspect=''
@@ -878,6 +987,7 @@ async function start(){
   const assets=await readAssets()
   world=createLayout()
   showAerial=createAerialBoard(world.campus)
+  showWorkshop=createWorkshopBoard(world.campus)
   rig=createRig($('plant'),manual)
   rig.orbit.addEventListener('change',()=>{dirty=true})
   engine=createRenderer($('plant'),world,assets)

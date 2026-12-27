@@ -1,12 +1,14 @@
 # A cutaway campus on a bevelled base. Roads and markings are above the upper concrete face.
-box((0,4,-1.68),(425,293,2.24),'plinth',2.3,detail=5)
-box((0,4,-.678),(424.66,292.66,.17),'safety',2,detail=5)
-box((0,4,-.369),(424.5,292.5,.62),'iron',1.95,detail=5)
-box((0,4,-.117),(424.1,292.1,.18),'paving',1.92,detail=5)
+box((0,45,-1.68),(425,375,2.24),'plinth',2.3,detail=5)
+box((0,45,-.678),(424.66,374.66,.17),'safety',2,detail=5)
+box((0,45,-.369),(424.5,374.5,.62),'iron',1.95,detail=5)
+box((0,45,-.117),(424.1,374.1,.18),'paving',1.92,detail=5)
 # Straight through roads, with crossings at the gates and dashed lines between junctions.
-for y in (-53,56,139):
+for y in (-53,56,139,222):
     pad(0,y,-.013,423.92 if y==-53 else 414,12,'road')
     cross=[-202,-94,94,202] if y==-53 else ([-202,-94,-82,22,94,126,202] if y==56 else [-202,-82,22,126,202])
+    if y==139:cross=[-202,-110,-82,0,22,110,126,202]
+    if y==222:cross=[-202,-110,0,110,202]
     for left,right in zip(cross[:-1],cross[1:]):
         if right-left<19:continue
         dash((left+7,y),(right-7,y))
@@ -15,9 +17,9 @@ for y in (-53,56,139):
             n=round((right-left)/43)
             for k in range(n):
                 arrow(left+(k+.5)*(right-left)/n,y+s*2.89,pi if s==1 else 0)
-for x,y0,y1 in [(-202,-53,139),(202,-53,139),(-94,-53,56),(94,-53,56),(-82,56,139),(22,56,139),(126,56,139)]:
+for x,y0,y1 in [(-202,-53,222),(202,-53,222),(-94,-53,56),(94,-53,56),(-82,56,139),(22,56,139),(126,56,139),(-110,139,222),(0,139,222),(110,139,222)]:
     pad(x,(y0+y1)/2,-.011,12,y1-y0+11.93,'road')
-    subset=[y0,56,139] if y1==139 and y0<0 else [y0,y1]
+    subset=[y0,56,139,222] if y1==222 and y0<0 else [y0,y1]
     for a,b in zip(subset[:-1],subset[1:]):
         dash((x,a+7),(x,b-7))
         for s in (-1,1):
@@ -30,6 +32,9 @@ for x in (-94,94):
     for y in (-40,43):crosswalk(x,y,11,pi/2)
 for x in (-82,22,126):
     for y in (67,128):crosswalk(x,y,11,pi/2)
+for x in (-110,0,110):
+    for y in (151,212):crosswalk(x,y,11,pi/2)
+for x in (-148,-56,56,148):crosswalk(x,139)
 # Keep-clear junctions on the main through road. Clip each painted diagonal to the box.
 for x,y in ((-94,-53),(94,-53),(22,56),(126,56)):
     radius=5.254
@@ -63,6 +68,12 @@ for x in (-134,-30,74):
     for s in (-1,1):
         island(x+s*23,67.15,30,3.38,'lawn')
     island(x,129.26,76,3.39)
+for x in (-56,56):
+    for s in (-1,1):island(x+s*27,150,25,3.71,'lawn')
+    island(x,213,80,2.88)
+for x in (-156,156):
+    island(x,150,64,3.71)
+    island(x,213,64,2.88)
 for y in (-39,38):
     island(-145,y,83,6,'lawn')
 for x in (-168,-122,-77,30,77,122,168):island(x,-65.24,41,4.11,'lawn')
@@ -70,16 +81,16 @@ island(-40,-65.24,21,4.11,'lawn')
 island(-14,-65.24,9,4.11,'lawn')
 for side in (-1,1):
     island(side*193,-99,29,62)
-    island(side*209.72,47,2.1,172)
+    island(side*209.72,88,2.1,254)
 for x in (-161,-98,-32,32,98,161):
     island(x,-132.413,58,8.26,'lawn')
 # Low perimeter wall with a gap at each security gate.
 for x in (-211,211):
-    for y,h in ((-101,79),(44,177)):
+    for y,h in ((-101,79),(96,268)):
         box((x,y,.28),(.44,h,.606),'kerb')
         for z in (.726,1.73):box((x,y,z),(.11,h,.085),'iron')
         for j in range(round(h/4)+1):box((x,y-h*.5+h*j/round(h/4),.89),(.14,.14,1.81),'iron')
-for y in (-140,148):
+for y in (-140,230):
     box((0,y,.257),(421,.53,.565),'kerb')
     for z in (.7,1.65):box((0,y,z),(421,.117,.08),'iron')
     for j in range(105):box((-208+j*4,y,.89),(.14,.14,1.8),'iron')

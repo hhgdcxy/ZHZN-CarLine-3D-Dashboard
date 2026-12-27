@@ -441,7 +441,10 @@ export function createLayout(){
   function update(t,opt={}){
     const {scenario=0,single=false,selected=0,selectedLine=0,explode=0,levels=[0,0,0,0],roofOn=false}=opt
     const lines=[readLine(opt.hold??t,0,scenario),readLine(t,1)]
-    for(const s of lines)s.motionTime=t
+    for(const s of lines){
+      s.motionTime=t
+      s.hold=!!(s.fault||s.calibration)
+    }
     campus.update(t,lines,opt)
     const outside=campus.root.visible
     const closed=outside&&campus.covers[4].visible&&!opt.snapshot

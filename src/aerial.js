@@ -3,6 +3,8 @@ import {clamp,pad,TAKT} from './simulation.js'
 import {chargeKW} from './charging.js'
 import {stamp,lossTime} from './telemetry.js'
 import {plantTotals,recentDepartures,sitePowerSeries} from './sitePanel.js'
+import {powerPose} from './powerline.js'
+import {rackMap} from './equipment.js'
 
 const $=id=>document.getElementById(id)
 const set=(node,value)=>{
@@ -28,7 +30,7 @@ function productionPanel(){
   const records=$('plantRecords')
   meters.innerHTML=[0,1].map(i=>'<button data-plant-line="'+i+'" title="查看 '+lane(i)+' 线班次报表">'+
     '<div><b>'+lane(i)+' 线</b><span></span><strong></strong> 台 ›</div><i><em></em></i></button>').join('')
-  shops.innerHTML=[1,2,3,5,4].map(id=>'<button data-sector="'+id+'"><small>'+sectorCode(id)+'</small>'+
+  shops.innerHTML=[1,2,3,5,10,11,4].map(id=>'<button data-sector="'+id+'"><small>'+sectorCode(id)+'</small>'+
     '<span>'+SECTORS[id].name+'</span><b></b><strong></strong></button>').join('')
   let lastKey=''
   return (s,stats,campus)=>{
@@ -60,11 +62,14 @@ function productionPanel(){
     choose('[data-shoplane]','shoplane',s.shopLane)
     const current=lines[s.shopLane]
     const r=campus.process.status(s.t,current)
+    const pack=powerPose(current,10),drive=powerPose(current,11)
     const readings=[
       [r.press.name,Math.round(r.press.lift*1000)+' mm','滑块距闭模点'],
       [r.weld,r.points+'/'+r.possible+' 点','本轮已焊点数'],
       [r.coating,percentage(r.coverage)+'%','色漆覆盖率'],
       [r.outlet,r.height.toFixed(2)+' m','出库升降台高度'],
+      [pack.state,percentage(pack.depth)+'%','模组下放行程'],
+      [current.hold?'联锁等待':drive.rpm?'空载试转':drive.state,drive.rpm.toFixed(0)+' rpm','终检试转转速'],
       [current.hold?'联锁等待':current.status,current.hold?'暂停':Math.ceil(TAKT-current.phase)+' s','距下一台下线']
     ]
     for(const [i,[name,value,label]] of readings.entries()){
@@ -201,22 +206,32 @@ function chargePanel(campus){
 
 function stockPanel(campus){
   const {queued,spaces,loaded,capacity}=campus.occupancy
-  const {racks}=campus.process
   const items=[
-    [5,'车身库位',racks.filter(r=>r.loaded).length,racks.length],
+    [5,'车身库位',0,72],
     [6,'待发车位',queued,spaces],
     [7,'轿运装载',loaded,capacity]
   ]
   $('stockMeters').innerHTML=items.map(([id,name,used,max])=>
     '<button data-sector="'+id+'" title="进入'+SECTORS[id].name+'，剩余 '+(max-used)+' 个空位"><span>'+name+'</span>'+
     '<i style="--count:'+percent(used/max)+'"></i><strong>'+used+' / '+max+'</strong></button>').join('')
+  const meter=$('stockMeters').firstElementChild
+  let last=-1
+  return lines=>{
+    const used=lines.flatMap(rackMap).filter(Boolean).length
+    if(used===last)return
+    last=used
+    meter.title='进入'+SECTORS[5].name+'，剩余 '+(72-used)+' 个空位'
+    meter.querySelector('i').style.setProperty('--count',percent(used/72))
+    meter.querySelector('strong').textContent=used+' / 72'
+  }
 }
 
 // The 3D scene owns the data. Preserve each interactive element when the clock ticks.
 export function createAerialBoard(campus){
   const production=productionPanel(),power=powerPanel(),charge=chargePanel(campus)
-  stockPanel(campus)
+  const stock=stockPanel(campus)
   return (s,stats)=>{
+    stock(stats.lines)
     production(s,stats,campus)
     power(s,stats)
     charge(stats,s.selectedPlug)

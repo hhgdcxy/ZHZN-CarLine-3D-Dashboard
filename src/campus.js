@@ -1,10 +1,12 @@
-import {SLOT,colourOf,handover} from './flow.js'
-import {stationPower,chargeStatus} from './charging.js'
-import {createProcesses} from './process.js'
+import {SLOT,colourOf,handover,upstream,TRANSFER,PAINT_LEVEL} from './flow.js'
+import {stationPower,chargeStatus,chargePulse} from './charging.js'
+import {fanPose,shippingPose,plantFeed} from './equipment.js'
+import {pvPower} from './sitePanel.js'
+import {createProcesses,rackCutaway} from './process.js'
 import {Vector3} from 'three'
-import {SECTORS,HALLS,sectorAnchor,slotInUse,chargeConnected,chargingRows,chargingBay,carparkRows,outboundY,trackStart} from './campusPlan.js'
+import {SECTORS,HALLS,sectorAnchor,slotInUse,chargeConnected,chargingRows,chargingBay,carparkRows,outboundY,trackStart,pvModulesPerTable} from './campusPlan.js'
 import {lapPoint,rectangleRoute,mod} from './routes.js'
-import {paints,span,vin,TAKT} from './simulation.js'
+import {paints,span,vin} from './simulation.js'
 import {WHEEL} from './fastening.js'
 const PI=Math.PI
 const stockColors=['#e6e9e7','#c1dce1','#4f626d','#172737','#00658b','#eff0ed','#b7bec2','#e8e8e2','#146e74','#1f3649','#546280','#d1baba','#dedbd1','#316fa2','#712843']
@@ -27,7 +29,7 @@ export function createCampus(parent,kit){
     return pv
   }
   item(root,'CampusGround')
-  shade(root,0,0,-2.887,664,462)
+  shade(root,0,45,-2.887,664,582)
   for(let i=1;i<SECTORS.length;i++){
     anchors[i]=empty(root,...sectorAnchor(i))
   }
@@ -36,10 +38,12 @@ export function createCampus(parent,kit){
   for(const s of [-1,1])sign(escape,'room','EV   /   DYNAMIC TEST',s*.538,-117,5.343,9.847,.616,s*PI/2)
   for(const i of HALLS){
     const {label,name,en,accent,bounds:[x,y]}=SECTORS[i]
-    const bay=region('1'+(i<4?i-1:3)+' · '+name,x,y)
+    const bay=region((i<4?i+9:i===5?13:i+10)+' · '+name,x,y)
     zones[i]=bay
     item(bay,'ShopShell',0,0,0,0,accent)
-    sign(bay,'hall',label+'   /   '+name+'     '+en,0,26.363,10.418,41.368,2.343)
+    item(bay,i===5?'BufferLintel':'NorthLintel')
+    if(i===5)sign(bay,'hall',label+'   /   '+name+'     PBS',-3.5,26.363,10.418,16.8,1.82)
+    else sign(bay,'hall',label+'   /   '+name+'     '+en,0,26.363,10.418,41.368,2.343)
     const cover=covers[i]=empty(bay)
     groups.set(cover,'外立面 · '+label+' '+name)
     item(cover,'ShopCover',0,0,0,0,accent)
@@ -52,6 +56,15 @@ export function createCampus(parent,kit){
     for(const s of [-1,1])for(const x of [-33,-17,0,17,33])item(cover,'RoofChiller',x,s*23.02,13.5)
     const inside=insides[i]=empty(bay)
     for(const s of [-1,1]){
+      if(i!==5){
+        const service=empty(inside,0,s*8+(i>9?4.122:4.878))
+        for(let j=0;j<=5;j++){
+          item(service,'ServicePost',-40+16*j,0,0,0,accent)
+          if(j===5)continue
+          item(service,'ServiceGrid',-32+16*j,0,0,0,accent)
+          if(i>9)item(service,'PowerDrop',-32+16*j)
+        }
+      }
       part(inside,'Operator',-4.65,15.514*s,.033,.3*s)
       part(inside,'Operator',17.62,15.27*s,.033,.53)
       for(const x of [-28,-14,0,14,28]){
@@ -100,7 +113,7 @@ export function createCampus(parent,kit){
   }
   for(let i=-6;i<=6;i++)for(const s of [-1,1])tree(-145+i*6.311,s*38.46,.942)
   for(const s of [-1,1]){
-    for(let j=0;j<20;j++)tree(s*209.21,-34+j*8.393,.927,'Evergreen')
+    for(let j=0;j<30;j++)tree(s*209.21,-34+j*8.393,.927,'Evergreen')
     for(let j=0;j<9;j++){
       tree(s*201,-73.241-j*6.441,1.491)
       tree(s*188.357,-77.276-j*5.724,1.134)
@@ -114,6 +127,43 @@ export function createCampus(parent,kit){
     for(const y of [73,97,121])item(root,'StreetLight',x,y,0,PI/2)
   }
   for(const x of [-180,-127,-72,-18,34,86,144,181])item(root,'StreetLight',x,-126.43,0)
+  // Line-side milk runs use the central aisle, independent of carrier transfer.
+  for(const id of HALLS){
+    const path=rectangleRoute(-39.5,39.5,-1.496,1.496,1.363)
+    for(const offset of [0,.5]){
+      const tug=part(insides[id],'Tug',0,0,.049)
+      operations.push(t=>{
+        if(!insides[id].visible)return
+        const p=path.pose(t*1.236+path.length*offset+id*27.328)
+        tug.position.set(p.x,p.y,.049)
+        tug.rotation.z=p.yaw
+      })
+    }
+  }
+  const receiving=region('22 · 北区来料与周转')
+  for(const s of [-1,1]){
+    const x=156*s
+    const depot=item(receiving,'ReceivingCanopy',x,183,0,0,s<0?'#527bd9':'#13a3a7')
+    for(const k of [-25,-15,-5,5,15,25]){
+      sign(depot,'room',(s<0?'ED   /   电驱来料':'BP   /   电池来料')+'    '+(k+35)/10,k,2.828,7.229,7.293,.508)
+      const stock=item(depot,'KittingRack',k,18.24,.095,0,s<0?'#527bd9':'#13a3a7')
+      item(stock,s<0?'MotorStock':'ModuleStock')
+      shade(stock,0,0,.044,9.652,2.914)
+      for(const d of [-1,1])part(depot,'Crate',k+d*1.71,12.36,.081)
+      if(k!==-5&&k!==15)part(depot,'Truck',k,-4.079,.072,-PI/2)
+      else{
+        const forklift=part(depot,'Forklift',k,-3,.076,PI/2)
+        operations.push(t=>{forklift.position.y=-1.936+8.416*Math.sin(.116*t+s+k)})
+      }
+    }
+    for(const dx of [-30.145,30.145])item(depot,'StreetLight',dx,-21.853,.083)
+    for(let j=-4;j<=4;j++){
+      tree(x+j*6.85,213,.933)
+      tree(x+j*6.85,150,.793)
+      tree(56*s+j*8.56,213,.885)
+    }
+    for(const d of [-1,1])for(const u of [-8,0,8])tree(56*s+27*d+u,150,.796)
+  }
   // A continuous, two-lane proving loop. Each vehicle drives its own tyres from distance travelled.
   for(let i=0;i<4;i++){
     const lane=i%2,offset=trackStart+(i===1?22:i===2?43:i===3?64:0)
@@ -135,6 +185,13 @@ export function createCampus(parent,kit){
     })
   }
   // Delivery aprons, stationary stock and transporter decks.
+  for(const lane of [0,1]){
+    const signal=item(escape,'LapGateSignal',-.532,lane?-119.05:-115.11,5.638)
+    operations.push(()=>{
+      const pass=testCars.some(c=>c.lane===lane&&c.pose.y<-110&&Math.abs(c.pose.x)<5)
+      signal.userData.paint=pass?'#2bffc7':'#efaa21'
+    })
+  }
   const staticCars=[]
   function parked(parent,x,y,z,yaw,n,cast=true){
     const body=item(parent,'StockEV',x,y,z,yaw,stockColor(n))
@@ -179,19 +236,33 @@ export function createCampus(parent,kit){
         parked(lot,x,y,.017,-PI/2,130+n)
         lead=item(lot,'ChargeLead',x,y,0,0,stockColor(130+n))
       }
-      charging.push({n,on,pedestal,lead,display})
+      const pulse=on?item(lead,'ChargePulse'):null
+      charging.push({n,on,pedestal,lead,display,pulse})
       operations.push(t=>{
         const reading=on?stationPower(t,n):null
         const {color}=chargeStatus(reading)
         pedestal.userData.paint=color
         if(lead)lead.userData.paint=color // The separate flap retains the car's paint.
+        if(pulse){
+          pulse.visible=reading.power>0
+          if(pulse.visible)pulse.position.set(...chargePulse(t,n))
+        }
         display.userData.reading=reading
       })
     }
   }
   for(const [i,y] of outboundY.entries()){
     const tractor=item(carriers,'Hauler',180,y,0,PI/2,['#146b98','#ea772d','#17898f'][i])
-    const deck={tractor,capacity:0,loaded:0}
+    const rail=item(carriers,'DispatchRail',180,y,0)
+    sign(rail,'room','D-0'+(i+1)+'    /    装载核验',0,-8.385,5.535,3.706,.41)
+    const bar=item(rail,'DispatchBar')
+    const pulse=item(bar,'DispatchScan')
+    const deck={tractor,capacity:0,loaded:0,bar,pulse}
+    operations.push(t=>{
+      const k=shippingPose(t,i)
+      bar.position.y=k.along
+      pulse.visible=k.scanning
+    })
     decks.push(deck)
     shade(tractor,1.418,0,.044,23.654,4.25)
     for(const z of [1.085,3.199])for(const x of [-5.25,0,5.25]){
@@ -241,7 +312,7 @@ export function createCampus(parent,kit){
     }
   }
   for(const side of [-1,1]){
-    const belt=side<0?rectangleRoute(-204.84,204.84,-55.83,141.81,11.85):rectangleRoute(-199.16,199.16,-50.17,136.17,9.34)
+    const belt=side<0?rectangleRoute(-204.84,204.84,-55.83,224.81,11.85):rectangleRoute(-199.16,199.16,-50.17,219.17,9.34)
     const count=side<0?7:4
     for(let i=0;i<count;i++){
       const truck=part(carriers,'Truck',0,0,.019)
@@ -265,20 +336,47 @@ export function createCampus(parent,kit){
   const power=region('17 · 能源中心',164,98)
   item(power,'UtilityPad')
   part(power,'Energy',-14.37,12.63,.126)
-  for(const x of [6.524,20.823]){
+  const fans=[]
+  for(const [i,x] of [6.524,20.823].entries()){
     const station=item(power,'CoolingCell',x,12.16,.142)
     const rotor=item(station,'CoolingFan',0,0,7.317)
-    operations.push(t=>{rotor.rotation.z=.673*t+x})
+    fans.push(rotor)
+    operations.push(t=>{rotor.rotation.z=fanPose(t,i).angle})
   }
+  const containers=[]
   for(let j=0;j<4;j++)for(const s of [-1,1]){
-    item(power,'GridBattery',(j-1.5)*13.569,-17.241+s*3.971,.141,0,j<2?'#20b394':'#269ad2')
+    const box=item(power,'GridBattery',(j-1.5)*13.569,-17.241+s*3.971,.141,0,j<2?'#20b394':'#269ad2')
+    const blades=[],meters=[]
+    for(const dir of [-1,1]){
+      for(const k of [-1,1])blades.push(item(box,'ContainerFan',dir*3.903+.719*k,0,4.318))
+      for(const k of [-1,0,1])meters.push(item(box,'StorageLevel',k*2.347-.228,dir*1.827,2.302))
+    }
+    containers.push({box,blades,meters})
     if(j!==0)part(power,'Operator',(j-1.5)*13.569,-11.31,.145,.432)
   }
   for(const s of [-1,1])sign(power,'room',s<0?'ESS   /   储能站':'COOLING   /   冷却水站',s*21.888,-26.943,1.931,10.336,.993)
+  const bus=item(power,'SubstationBus',0,-3.966,.141)
+  const marks=Array.from({length:6},()=>item(bus,'CurrentMark'))
+  operations.push(t=>{
+    let kw=0
+    for(const c of charging)kw+=c.display.userData.reading?.power||0
+    const feed=plantFeed(t,kw,pvPower(t,panels.length*pvModulesPerTable*.55))
+    const dir=feed.balance<0?-1:1
+    for(const {blades,meters} of containers){
+      for(const [j,blade] of blades.entries())blade.rotation.z=feed.storage.angle+j*.821
+      for(const meter of meters)meter.scale.x=feed.storage.soc
+    }
+    for(const [i,mark] of marks.entries()){
+      mark.visible=Math.abs(feed.balance)>.5
+      mark.rotation.z=dir<0?PI:0
+      mark.position.x=dir*((i+feed.progress)*8-24)
+    }
+  })
   const bridges=region('18 · 跨厂输送连廊')
   const routes=[],observationPanels=[]
   function skywalk(x,y,length,yaw,lane,firstSlot,kind,tint){
-    const hall=empty(bridges,x,y,0,yaw)
+    const offset=firstSlot===SLOT.paintBridge?PAINT_LEVEL-TRANSFER.top:0
+    const hall=empty(bridges,x,y,offset,yaw)
     const front=empty(hall)
     if(firstSlot===SLOT.bridge){
       observationPanels.push({front,lane})
@@ -292,19 +390,28 @@ export function createCampus(parent,kit){
       item(front,'BridgeFront',at,0,0,0,tint).scale.x=unit/16
       item(hall,'BridgeBack',at,0,0,0,tint).scale.x=unit/16
     }
-    for(const s of [-1,1])item(hall,'BridgePier',s*(length*.5-.744),0,0)
-    if(length>35)for(const x of [-16.48,16.48])item(hall,'BridgePier',x,0,0)
+    const pier=at=>{item(hall,'BridgePier',at,0,-offset).scale.z=(5.856+offset)/5.856}
+    for(const s of [-1,1])pier(s*(length*.5-.744))
+    if(length>35)for(const at of [-16.48,16.48])pier(at)
     if(kind!=='floor')sign(front,'room',kind==='body'?'BIW   /   焊装转运':'PBS   /   涂装车身',0,-2.271,9.228,9.142,.447)
     for(let j=0;j<spanCount;j++){
       const conveyor=empty(hall,0,0,6.617)
       const modules=kind==='floor'?['StampedFloor']:['BodySkid','BodyFloor','BodyFrame',...(kind==='paint'?['BareSkins']:[])]
       const product=modules.map(name=>item(conveyor,name,0,0,0,0,'#c1cad0'))
       const slot=firstSlot+j
-      operations.push((_,lines)=>{
+      operations.push((_,lines,opt)=>{
         const s=lines[lane]
         const n=vin(s,slot,lane)
         conveyor.userData.vin=n
-        conveyor.position.x=slot===SLOT.bridge?handover(s).bridgeX-x:length*((j+s.phase/TAKT)/spanCount-.5)
+        if(slot===SLOT.paintBridge+2)conveyor.visible=!rackCutaway(opt)
+        if(slot===SLOT.bridge)conveyor.position.x=handover(s).bridgeX-x
+        else{
+          const u=upstream(s)
+          const [wx,wy,wz,angle]=kind==='floor'?u.floor:kind==='body'?u.white:u.paint[j]
+          const dx=wx-x,dy=wy-y
+          conveyor.position.set(dx*Math.cos(yaw)+dy*Math.sin(yaw),dy*Math.cos(yaw)-dx*Math.sin(yaw),wz-offset)
+          conveyor.rotation.z=angle-yaw
+        }
         if(kind==='paint')for(const m of product)m.userData.paint=colourOf(n)
       })
       routes.push({conveyor,lane,kind,slot,product})
@@ -329,7 +436,7 @@ export function createCampus(parent,kit){
       if(insides[i])insides[i].visible=opt.snapshot||!closed
     }
     for(const op of operations)op(t,lines,opt)
-    process.update(t,lines)
+    process.update(t,lines,opt)
   }
-  return {root,process,groups,anchors,zones,covers,insides,panels,occupancy,carriers:decks,testCars,charging,staticCars,pool,gates,trucks,routes,observationPanels,refine,update}
+  return {root,process,groups,anchors,zones,covers,insides,panels,occupancy,carriers:decks,testCars,charging,staticCars,pool,gates,trucks,routes,observationPanels,fans,marks,containers,refine,update}
 }

@@ -1,6 +1,7 @@
-import {SECTORS,sectorCode} from './campusPlan.js'
+import {SECTORS,HALLS,sectorCode} from './campusPlan.js'
+import {WORKSHOPS,partLabel} from './workshopPlan.js'
 import {STATIONS,ZONES} from './simulation.js'
-import {VISITS} from './flow.js'
+import {traceVisit} from './trace.js'
 import {LIMITS,axisName,labelVin} from './telemetry.js'
 
 // The URL selects the opening view. The workshop is a drill-down from the campus.
@@ -14,6 +15,8 @@ export function backAction(s){
   if(s.clean)return 'clean'
   if(s.trace)return 'endTrace'
   if(s.campus===0)return null
+  if(s.campus>0&&s.shopPart!=null&&!s.roof)return 'shopStation'
+  if(s.campus>0&&s.shopStep>=0)return 'shopOverview'
   if(s.campus>0)return 'bird'
   if(s.explode)return 'extra'
   if(s.hub)return 'wheel'
@@ -37,13 +40,22 @@ export function locationTrail(s){
   if(s.campus===0)return finish()
   if(s.campus>0){
     add(sector(s.campus),'sector')
-    if(s.trace)return finish('追溯 · '+VISITS[s.trace.index].name)
-    if(s.chase)return finish('T-01 跟车试驾')
+    if(s.trace)return finish('追溯 · '+traceVisit(s.trace).name)
+    if(s.chase)return finish('T-'+sectorCode(1+Math.max(0,s.shopStep??0))+' 跟车试驾')
     if(s.roof)return finish('厂房外观')
     if(!s.siteAngle)return finish()
     if(s.campus===6&&s.selectedPlug!=null){
       const n=s.selectedPlug
       return finish((n<20?'A':'B')+' 排 · '+sectorCode(n+1)+' 号枪')
+    }
+    const focus=WORKSHOPS[s.campus]?.steps[s.shopStep]
+    if(focus){
+      if(HALLS.includes(s.campus))add(s.shopLane?'B 线':'A 线','shopLine')
+      if(s.shopPart!=null){
+        add(focus.code+' '+focus.name,'shopStation')
+        return finish(partLabel(s.campus,s.shopPart))
+      }
+      return finish(focus.code+' '+focus.name)
     }
     return finish(s.campus===8?'计时门':'近景')
   }
@@ -65,7 +77,7 @@ export function locationTrail(s){
   if(s.inspect)return finish(readings[s.inspect])
   if(!focused)return finish()
   add(station(s.selected),'station')
-  if(s.trace)return finish('追溯 · '+VISITS[s.trace.index].name)
+  if(s.trace)return finish('追溯 · '+traceVisit(s.trace).name)
   if(s.hub)return finish('轮毂特写')
   if(s.explode)return finish('爆炸拆分')
   if(s.guide)return finish('工艺说明')

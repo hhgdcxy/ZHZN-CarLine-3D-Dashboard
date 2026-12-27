@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {entryView,backAction,locationTrail} from '../src/navigation.js'
-import {SECTORS} from '../src/campusPlan.js'
+import {SECTORS,sectorCode} from '../src/campusPlan.js'
 import {STATIONS,ZONES} from '../src/simulation.js'
 import {VISITS} from '../src/flow.js'
 
@@ -45,7 +45,7 @@ test('The home page and overviews never inherit a station from a prior selection
   const saved={selected:5,selectedLine:1,chosen:true}
   assert.deepEqual(locationTrail({...saved,campus:0,roof:true}),[{label:home.label}])
   for(const [i,{name}] of SECTORS.entries()){
-    if(i)assert.deepEqual(locationTrail({...saved,campus:i}),[home,{label:'0'+i+' '+name}])
+    if(i)assert.deepEqual(locationTrail({...saved,campus:i}),[home,{label:sectorCode(i)+' '+name}])
   }
   const hall={...saved,campus:-1}
   assert.deepEqual(locationTrail(hall),[home,{label:assembly.label}])

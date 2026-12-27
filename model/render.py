@@ -1,4 +1,4 @@
-"""Render the production reel and/or wheel fastening clip. Never resaves the source."""
+"""Render any of the three production reels. Never resaves the source."""
 import bpy
 import os
 import sys
@@ -7,10 +7,11 @@ from pathlib import Path
 if not bpy.app.background:
     raise RuntimeError('Run with blender --background <blend> --python model/render.py')
 reels={'EV00':('工艺联动 · 单车追溯',1920,1080),
+       'Workshops':('分区工艺 · 双线与物流',1920,1080),
        'FN60':('FN-60 · 轮毂拧紧动画',1280,720)}
 selected=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else ['EV00']
 if not selected or set(selected)-set(reels):
-    raise ValueError('Use -- EV00 FN60 or select one of the two reels')
+    raise ValueError('Use -- Workshops EV00 FN60 or select one of the three reels')
 target=Path(os.getenv('EV04_VIDEO_DIR','preview')).resolve()
 target.mkdir(parents=True,exist_ok=True)
 for key in selected:

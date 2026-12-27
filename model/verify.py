@@ -11,7 +11,7 @@ def check(condition, message):
         raise ValueError(message)
 
 scenes = bpy.data.scenes
-for name in ['EV04 - Final Assembly', '纯电总装车间 · 04', '工艺剖视 · 01–05', '新能源整车厂区 · 00']:
+for name in ['EV04 - Final Assembly', '纯电总装车间 · 04', '工艺剖视 · 七区联线', '新能源整车厂区 · 00']:
     scene = scenes[name]
     check(len(scene.objects) > 100, name + ' has missing objects')
     if not name.startswith('EV04'):
@@ -23,7 +23,7 @@ for name in ['EV04 - Final Assembly', '纯电总装车间 · 04', '工艺剖视 
 assembly=scenes['纯电总装车间 · 04']
 plant=scenes['新能源整车厂区 · 00']
 library=scenes['EV04 - Final Assembly']
-for scene,expected in ((assembly,[*range(1,8),23,24]),(plant,[*range(8,17),*range(25,31)])):
+for scene,expected in ((assembly,[*range(1,8),23,24]),(plant,[*range(8,17),*range(25,37)])):
     names=[o.name[:2] for o in scene.objects if o.type=='CAMERA']
     for index in expected:
         check(names.count('%02d'%index)==1,'Missing or duplicate camera '+str(index))
@@ -70,6 +70,44 @@ for marker in markers:
     check(marker.camera and movie.camera == marker.camera, 'Camera not selected at ' + str(marker.frame))
     check(marker.camera.name in movie.objects, 'Detached shot camera')
 print('EV-001028', movie.frame_end, 'frames,', len(markers), 'camera cuts')
+
+workshops=scenes['分区工艺 · 双线与物流']
+check((workshops.frame_start,workshops.frame_end,workshops.render.fps)==(1,2400,30),'Workshop reel timing')
+check(len(workshops.timeline_markers)==42,'Workshop camera markers')
+bpy.context.window.scene=workshops
+for m in workshops.timeline_markers:
+    workshops.frame_set(m.frame)
+    check(m.camera and workshops.camera==m.camera,'Workshop camera at '+str(m.frame))
+def workshop_objects(key):
+    return [o for o in workshops.objects if o.data==library.objects['04_'+key].data]
+for key,count in [('PowerFrame',20),('PowerSocket',36),('PowerPallet',24),('ForkTongue',2),('OpticBar',2),('DispatchBar',3),('CoolingFan',2)]:
+    check(len(workshop_objects(key))==count,'Incorrect workshop equipment count for '+key)
+all_sockets=workshop_objects('PowerSocket')
+all_fasteners=workshop_objects('PowerFastener')
+error=0
+contacts=0
+for first,x,z,expected in [(1,72,1.434,10),(451,-40,1.853,8)]:
+    for lane,y in enumerate((175,191)):
+        samples=range(180-168*lane,252-168*lane)
+        for offset in samples:
+            workshops.frame_set(first+offset)
+            bpy.context.view_layer.update()
+            def here(objects):
+                return [o for o in objects if abs(o.matrix_world.translation.y-y)<1.1 and abs(o.matrix_world.translation.x-x)<1.35 and not o.hide_render]
+            sockets,fasteners=here(all_sockets),here(all_fasteners)
+            check(len(sockets)==len(fasteners)==expected,'Wrong tool count at '+str(first+offset))
+            for socket in sockets:
+                tip=socket.matrix_world.translation
+                bolt=min(fasteners,key=lambda o:(o.matrix_world.translation-tip).length)
+                fasteners.remove(bolt)
+                error=max(error,(bolt.matrix_world.translation-tip).length)
+                check(abs(socket.rotation_euler.z-bolt.rotation_euler.z)<.00002,'Lost hex engagement')
+                gap=.0015*(7+bolt.rotation_euler.z/(2*pi))
+                check(abs(bolt.matrix_world.translation.z-(z+gap))<.00002,'Incorrect fastener lead')
+                contacts+=1
+        check(socket.rotation_euler.z< -43.96,'Right-hand tightening did not reach seven clockwise turns')
+check(error<.000015,'Socket not seated on the actual fastener')
+print(workshops.name,workshops.frame_end,'frames,',len(workshops.timeline_markers),'shots,',contacts,'contacts, peak %.6f mm'%(error*1000))
 
 # Validate the final Blender transforms, including parent axes and Euler conversions.
 # Each socket tip must be coincident with a unique bolt and face the opposite way.
