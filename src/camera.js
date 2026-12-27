@@ -44,6 +44,11 @@ export function createRig(canvas,onManual){
     const [at,eye]=shots[index]
     to(at,eye,speed)
   }
+  function line(lane){
+    // Look down the chosen conveyor from the discharge end.
+    const z=-LINES[lane]
+    to([12,1.5,z],[67,23,z+17])
+  }
   function station(i,line=0,single=false,duration=.94){
     const x=STATIONS[i].x,z=-LINES[line]
     const peek=i===7?[-7.9,4.2,7.8]:[i===3?-5.12:5.351,i===3?4.071:3.901,single?10.414:9.109]
@@ -120,11 +125,12 @@ export function createRig(canvas,onManual){
     if(options.campus>=0)return campus(options.campus,options.siteAngle,mode,1.37,null,options.selectedPlug)
     const {selected:i,selectedLine:line,single,explode,focus,zone:region}=options
     if(mode==='3d'){
+      if(options.lineView)return rig.line(line)
       if(explode) return rig.explode(i,line)
       if(focus||single)return station(i,line,single)
       return zone(region)
     }
-    const at=single||focus?[STATIONS[i].x,explode?3.29:2,-LINES[line]]:shots[region][0]
+    const at=options.lineView?[0,2,-LINES[line]]:single||focus?[STATIONS[i].x,explode?3.29:2,-LINES[line]]:shots[region][0]
     const d=(single||focus)?(explode?14.899:13.774):[81,70,41,54,46,39,28,41][region]
     const delta=mode==='top'?[0,d,.041]:mode==='front'?[d,d*.166,.01]:[0,d*.195,d]
     to(at,delta.map((v,i)=>v+at[i]))
@@ -187,6 +193,6 @@ export function createRig(canvas,onManual){
     const x=STATIONS[5].x+1.48,z=-LINES[line]
     to([x,.932,z+1.143],[x+1.326,1.499,z+1.987],duration)
   }
-  const rig={camera,orbit,campus,facade,visit,pickCampus,chase,wheel,to,zone,station,explode,standard,follow,update,resize,pick,get isMoving(){return !!flight}}
+  const rig={camera,orbit,campus,facade,visit,pickCampus,chase,wheel,to,zone,line,station,explode,standard,follow,update,resize,pick,get isMoving(){return !!flight}}
   return rig
 }

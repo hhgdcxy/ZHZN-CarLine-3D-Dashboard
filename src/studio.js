@@ -4,6 +4,7 @@ import {factorySurface} from './materials.js'
 import {flatShadow} from './render.js'
 import {vehicle} from './layout.js'
 import {paints} from './simulation.js'
+import {renderTrail} from './navigation.js'
 
 // Store shots in the same metric, Z-up coordinate system as the Blender scene.
 export const views=[
@@ -150,9 +151,9 @@ function makeStage(renderer,assets){
   return {scene,show}
 }
 
-export function createInspection({renderer,assets,rig,invalidate}){
+export function createInspection({renderer,assets,rig,invalidate,home}){
   const panel=$('studio')
-  let stage,camera,orbit,returnLabel,dirty=true,active=false,index=0,finish=0
+  let stage,camera,orbit,returnLabel,returnTitle,dirty=true,active=false,index=0,finish=0
   const setPressed=(button,flag)=>button.setAttribute('aria-pressed',String(flag))
   const mark=()=>{dirty=true}
   function spin(value){
@@ -176,6 +177,8 @@ export function createInspection({renderer,assets,rig,invalidate}){
     panel.classList.toggle('studio-closeup',['wheel','seats','cockpit'].includes(shot.id))
     $('studioIndex').textContent='EV 04  /  0'+(index+1)+'  —  0'+views.length
     $('studioHeading').textContent=shot.name
+    document.title=shot.label+' · 整车精检 · 新能源整车工厂'
+    renderTrail($('studioTrail'),[{label:'厂区鸟瞰',to:'home'},{label:'整车精检',to:'front'},{label:shot.label}])
     $('studioNote').textContent=shot.note
     $('studioSpin').disabled=shot.id==='cockpit'
     $('studioFinish').hidden=!exterior
@@ -237,6 +240,7 @@ export function createInspection({renderer,assets,rig,invalidate}){
       orbit.addEventListener('start',()=>spin(false))
     }
     active=true
+    returnTitle=document.title
     returnLabel=$('plant').getAttribute('aria-label')
     rig.orbit.enabled=false
     orbit.enabled=true
@@ -254,6 +258,7 @@ export function createInspection({renderer,assets,rig,invalidate}){
     rig.orbit.enabled=true
     document.body.classList.remove('studio-active')
     panel.hidden=true
+    document.title=returnTitle
     $('plant').setAttribute('aria-label',returnLabel)
     if(location.hash==='#studio')history.replaceState(null,'',location.href.split('#')[0])
     invalidate()
@@ -262,6 +267,11 @@ export function createInspection({renderer,assets,rig,invalidate}){
   $('studioSpin').onclick=()=>spin(!orbit.autoRotate)
   $('studioReset').onclick=()=>select(index)
   $('studioClose').onclick=close
+  $('studioTrail').onclick=e=>{
+    const target=e.target.closest('button')?.dataset.destination
+    if(target==='home'){close();home()}
+    if(target==='front')select(0)
+  }
   function key(e){
     if(e.metaKey||e.altKey||e.ctrlKey)return
     if(e.repeat&&(e.code==='KeyI'||e.code==='Space')){e.preventDefault();return}

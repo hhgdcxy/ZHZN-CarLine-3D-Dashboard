@@ -9,7 +9,7 @@ export const STATIONS = [
   ['EL-70','加注·800V电检','800V 上电','FLUID FILL & 800V EOL','侧置设备加注冷却液，对高压回路进行绝缘抽检和通电检测。'],
   ['QA-80','智驾标定·下线','智驾标定','ADAS & ROLL OFF','前视相机识别标定板，复核姿态后点亮车灯，驶离光廊。']
 ].map(([code,name,action,en,info],i)=>({code,name,action,en,info,i,no:'0'+(i+1),x:i*10-35}))
-export const ZONES = ['全厂总览','双线主总装','电池垂直分装','跨线立体物流','AS/RS 立库','动力能源站','二层中控与计量','淋雨与斜列终检']
+export const ZONES = ['车间总览','双线主总装','电池垂直分装','跨线立体物流','AS/RS 立库','动力能源站','二层中控与计量','淋雨与斜列终检']
 export const paints=['#067e9c','#323639','#813961','#278dad','#aaaeb6','#28537f','#522c69','#222837','#c7cacf','#e6e7e2','#165c71','#006888']
 export const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x))
 export const ease=x=>clamp(x)**2*(3-2*clamp(x))

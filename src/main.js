@@ -1,5 +1,5 @@
 import {createInspection} from './studio.js'
-import {entryView,backAction} from './navigation.js'
+import {entryView,backAction,locationTrail,renderTrail} from './navigation.js'
 import {VISITS,transferStatus} from './flow.js'
 import {pickTrace,traceStrip} from './trace.js'
 import {SECTORS,PARK_TOUR,sectorCode,trackStart} from './campusPlan.js'
@@ -25,8 +25,8 @@ const display=(id,yes)=>$(id).hidden=!yes
 const emptyFilter=()=>({query:'',rework:false,page:0})
 const defaults=()=>({historyFilter:emptyFilter(),t:108,speed:4,playing:true,scenario:0,selected:0,selectedLine:0,
   campus:-1,siteAngle:0,sitePanel:true,aerialBoard:true,manualBird:false,shopLane:0,powerHours:6,selectedPlug:null,
-  previousBoard:true,chase:false,trace:null,recordId:null,recordTool:'pack',
-  board:true,zone:0,view:'3d',single:false,focus:false,roof:false,layers:false,tour:false,guide:false,
+  assemblyBoard:true,chase:false,trace:null,recordId:null,recordTool:'pack',
+  board:true,zone:0,view:'3d',lineView:false,single:false,focus:false,roof:false,layers:false,tour:false,guide:false,
   split:false,show:[true,true,true,true],clean:false,explode:false,detail:'Pack',follow:false,
   hub:false,hubEnd:null,stops:[],torque:'pack',inspect:'',axis:null,tourTime:0,tourIndex:-1,chosen:false,hold:null})
 const state=defaults()
@@ -131,18 +131,13 @@ function refresh(){
   document.title=outdoors?(s.campus===0?$('aerialHeading').textContent:SECTORS[s.campus].name+' · 新能源整车工厂'):$('title').querySelector('h1').textContent
   $('plant').setAttribute('aria-label',outdoors?'可旋转缩放的新能源整车工厂 · '+SECTORS[s.campus].name:'可旋转缩放的双线纯电总装车间')
   const dataButton=document.querySelector('[data-act="board"]')
-  text('siteToggle',outdoors?'进入总装':'厂区总览')
   text('siteAngle',s.siteAngle?'区域全景':s.campus===0?'切换方向':s.campus===8?'计时门':
     s.campus===6&&s.selectedPlug!==null?String(s.selectedPlug+1).padStart(2,'0')+' 号枪':'近景')
-  const brand=$('brand').querySelector('b')
-  const brandText=outdoors?'新能源整车工厂 ':'纯电总装车间 '
-  if(brand.firstChild.nodeValue!==brandText)brand.firstChild.nodeValue=brandText
-  $('brand').querySelector('small').textContent=outdoors?'良夜工业 · EV MANUFACTURING':'良夜工业 · EV FINAL ASSEMBLY'
   dataButton.textContent=outdoors?'厂区数据':'数据看板'
   const cover=document.querySelector('[data-act="roof"]')
   cover.textContent=outdoors?'厂房外观':'屋架'
   cover.hidden=outdoors&&s.campus>5
-  text('aboutTitle',brandText.trim())
+  text('aboutTitle',outdoors?'新能源整车工厂':'纯电总装车间')
   html('aboutText',outdoors?'九个分区 · 八段跨厂输送连廊<br>鸟瞰看板使用全厂仿真数据。点击车间查看分区，点击下线车号查看质检明细。':'172 米双线厂房 · 24 台机械臂<br>每条线 8 个工位，节拍 75 秒。看板使用模拟数据，按所选产线显示。')
   text('aboutPick',outdoors?'单击建筑':'双击工位')
   text('aboutAction',outdoors?'查看分区':'进入单机')
@@ -161,6 +156,9 @@ function refresh(){
     active(document.querySelector('[data-act="bird"]'),s.campus===0)
   }
   if(!s.board)s.inspect=''
+  const trail=locationTrail(s)
+  renderTrail($('locationTrail'),trail)
+  toggle($('place'),'deep',trail.length>2)
   toggle($('ui'),'has-board',s.board||aerial)
   toggle($('ui'),'isolated',s.single)
   toggle($('ui'),'clean',s.clean)
@@ -182,11 +180,11 @@ function refresh(){
   $('scrub').setAttribute('aria-label',s.hub?'拖动轮毂拧紧进度':s.trace?'拖动追溯工序进度':'拖动演示时间')
   $('scrub').step=s.hub?'.01':'.1'
   const st=STATIONS[s.selected]
-  text('stationName',(s.selectedLine?'B · ':'')+st.code+' '+st.name)
-  $$('#choices button, #rows button').forEach(el=>el.setAttribute('aria-current',String(+el.dataset.st===s.selected)))
-  $$('#choices button').forEach(el=>active(el,+el.dataset.st===s.selected))
+  const atStation=s.focus||s.single||s.follow
+  $$('#choices button, #rows button').forEach(el=>el.setAttribute('aria-current',String(atStation&&+el.dataset.st===s.selected)))
+  $$('#choices button').forEach(el=>active(el,atStation&&+el.dataset.st===s.selected))
   $$('[data-line]').forEach(el=>active(el,+el.dataset.line===s.selectedLine))
-  $$('[data-zone]').forEach(el=>active(el,!s.focus&&+el.dataset.zone===s.zone))
+  $$('[data-zone]').forEach(el=>active(el,!atStation&&!s.lineView&&+el.dataset.zone===s.zone))
   $$('[data-scenario]').forEach(el=>active(el,+el.dataset.scenario===s.scenario))
   $$('[data-view]').forEach(el=>active(el,el.dataset.view===s.view))
   $$('[data-act].switch').forEach(el=>active(el,s[el.dataset.act]))
@@ -266,7 +264,8 @@ function leaveTrace(){
   else if(origin.focus||origin.single){
     s.single=origin.single
     station(origin.selected,origin.selectedLine,.84)
-  }else setZone(origin.zone,.93)
+  }else if(origin.lineView)showLine(origin.selectedLine)
+  else setZone(origin.zone,.93)
   Object.assign(s,origin)
   syncClock()
 }
@@ -298,41 +297,69 @@ function leaveLayers(){
 function clearMovement(){
   leaveExplosion()
   state.trace=null
-  state.tour=state.follow=state.hub=false
+  state.tour=state.follow=state.hub=state.lineView=false
   state.hubEnd=null
   state.view='3d'
 }
 function exitSite(){
   if(state.campus<0)return
-  Object.assign(state,{campus:-1,chase:false,roof:false,board:state.previousBoard})
+  Object.assign(state,{campus:-1,chase:false,roof:false,board:state.assemblyBoard})
 }
 function frameBird(duration){
   state.manualBird=false
   rig.campus(0,state.siteAngle,state.view,duration,state.aerialBoard?{width:W,height:H}:null)
 }
 function area(index,angle=0,duration=1.45,keepTour=false){
-  if(index===4&&!keepTour){exitSite();setZone(0);state.board=true;return}
+  if(index===4&&!keepTour){setZone(0);return}
   const s=state
   if(!keepTour)clearMovement()
   leaveLayers()
-  if(s.campus<0)s.previousBoard=s.board
   Object.assign(s,{campus:index,siteAngle:angle,guide:false,single:false,focus:false,
     view:'3d',roof:index===0,board:false,chase:false,follow:false})
   if(index===0){
     if(location.hash==='#assembly')history.replaceState(history.state,'',location.href.split('#')[0])
     frameBird(duration)
-  }
-  else if(duration!==null)rig.campus(index,angle,'3d',duration,null,s.selectedPlug)
+  }else if(duration!==null)rig.campus(index,angle,'3d',duration,null,s.selectedPlug)
 }
 function setZone(index,duration){
   exitSite();clearMovement();leaveLayers()
-  Object.assign(state,{zone:index,focus:false,single:false,guide:false,roof:false})
+  Object.assign(state,{zone:index,focus:false,single:false,guide:false,roof:false,inspect:''})
   rig.zone(index,duration)
+}
+function showLine(line){
+  exitSite();clearMovement();leaveLayers()
+  Object.assign(state,{selectedLine:line,lineView:true,zone:0,focus:false,single:false,guide:false,roof:false,inspect:''})
+  rig.line(line)
+}
+function returnTo(destination){
+  const s=state
+  const {campus,selected,selectedLine}=s
+  closePop()
+  notice('')
+  if(s.trace)leaveTrace()
+  if(destination==='production'){
+    s.inspect='production'
+  }else if(destination==='torque'){
+    s.axis=null
+  }else{
+    // A close-up temporarily hides the rails. Restore the user's dashboard
+    // setting when navigating up, even if the camera started on a trace.
+    if(destination==='home'){s.clean=false;area(0)}
+    if(destination==='sector')area(campus)
+    if(destination==='assembly')setZone(0)
+    if(destination==='line')showLine(selectedLine)
+    if(destination==='station'){
+      s.single=s.guide=false
+      station(selected,selectedLine)
+    }
+    if(s.campus<0)s.board=s.assemblyBoard
+  }
+  refresh()
 }
 function station(i,l=state.selectedLine,duration){
   exitSite();clearMovement();leaveLayers()
   if(i===5||i===3){state.torque=i===5?'wheel':'pack';state.axis=null}
-  Object.assign(state,{selected:i,selectedLine:l,focus:true,chosen:true,roof:false})
+  Object.assign(state,{selected:i,selectedLine:l,focus:true,chosen:true,roof:false,inspect:''})
   rig.station(i,l,state.single,duration)
 }
 function scenario(index){
@@ -354,7 +381,7 @@ function scenario(index){
 }
 function beginFollow(){
   const s=state
-  s.follow=true;s.tour=s.hub=false;s.hubEnd=null;s.view='3d'
+  s.follow=s.focus=true;s.lineView=s.tour=s.hub=s.roof=false;s.hubEnd=null;s.view='3d';s.inspect=''
   const line=lineAt(s.t,s.stops,s.selectedLine)
   s.followCycle=line.cycle;s.followStart=s.selected
   rig.follow(STATIONS[s.selected].x+line.travel*10,1.788,-LINES[s.selectedLine],true)
@@ -453,7 +480,7 @@ async function act(key){
       if(s.campus===0){s.aerialBoard=!s.aerialBoard;if(!s.manualBird)frameBird(.54);break}
       if(s.campus>=0){s.sitePanel=!s.sitePanel;break}
       if(s.explode)leaveExplosion()
-      leaveLayers();s.guide=false;s.board=!s.board
+      leaveLayers();s.guide=false;s.assemblyBoard=s.board=!s.board
       if(s.single&&s.board&&!s.hub)rig.station(s.selected,s.selectedLine,true)
       break
     case 'tour':
@@ -477,7 +504,8 @@ async function act(key){
         if(s.campus>0)rig.standard('3d',s)
         break
       }
-      if(s.single||s.explode||s.hub)setZone(0)
+      if(s.focus||s.single||s.lineView||s.zone||s.explode||s.hub)setZone(0)
+      s.inspect=''
       s.tour=false;s.roof=!s.roof;s.show[0]=s.roof
       if(s.roof&&!s.layers)rig.to([0,6.455,0],[58,55,92])
       if(!s.roof&&!s.layers)rig.standard('3d',s)
@@ -527,6 +555,7 @@ function interactions(){
     if(b.id==='stations'){showMenu('menu','stations');return}
     if(b.id==='brand'){showMenu('about','brand');return}
     const d=b.dataset
+    if(d.destination){returnTo(d.destination);return}
     if(d.shoplane!==undefined){state.shopLane=+d.shoplane;updateStats();return}
     if(d.hours!==undefined){state.powerHours=+d.hours;updateStats();return}
     if(d.plug!==undefined){
@@ -557,20 +586,27 @@ function interactions(){
       if(b.id==='axisFault'){state.board=true;state.torque='pack'}
       if(d.inspect==='production'&&state.inspect!=='record')state.historyFilter=emptyFilter()
       state.inspect=d.inspect??'torque'
-      state.axis=d.axis===undefined?null:+d.axis
+      state.axis=b.id==='axisFault'?6:d.axis===undefined?null:+d.axis
       refresh();return
     }
     if(d.torque!==undefined){state.torque=d.torque;state.axis=null;refresh();return}
     if(d.boardline!==undefined){
       const l=+d.boardline
-      if(state.inspect==='record')state.inspect='production'
+      const detail=state.inspect==='record'?'production':state.inspect
       if(state.single||state.focus)station(state.selected,l)
+      else if(state.lineView){
+        state.selectedLine=l
+        rig.standard(state.view,state)
+      }
       else state.selectedLine=l
+      state.inspect=detail
       refresh();return
     }
     if(d.line!==undefined){
       const l=+d.line
-      station(state.selected,l);refresh();return
+      if(state.single||state.focus)station(state.selected,l)
+      else showLine(l)
+      refresh();return
     }
     closePop()
     if(d.act){act(d.act);return}
@@ -636,8 +672,8 @@ function interactions(){
       if(action)act(action)
       return
     }
-    if(e.key==='0')act('campus')
-    if(/^[1-8]$/.test(e.key)){station(+e.key-1);refresh()}
+    if(e.key==='0'){closePop();act('campus')}
+    if(/^[1-8]$/.test(e.key)){closePop();station(+e.key-1);refresh()}
   })
   let start,clickTimer
   const canvas=$('plant')
@@ -845,7 +881,7 @@ async function start(){
   rig=createRig($('plant'),manual)
   rig.orbit.addEventListener('change',()=>{dirty=true})
   engine=createRenderer($('plant'),world,assets)
-  inspection=createInspection({renderer:engine.renderer,assets,rig,invalidate:()=>{dirty=true;last=0}})
+  inspection=createInspection({renderer:engine.renderer,assets,rig,home:()=>returnTo('home'),invalidate:()=>{dirty=true;last=0}})
   interactions()
   openEntry(true)
   window.addEventListener('hashchange',()=>openEntry())

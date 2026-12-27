@@ -1,10 +1,10 @@
 /* Outdoor navigation and the single-sector inspector. The aerial board is in aerial.css. */
-#siteToggle{display:flex;align-items:center;gap:8px;background:#ffcf25;font-weight:650}
-#siteToggle:before{content:'';display:inline-block;width:15px;height:15px;background:conic-gradient(#252f38 25%,transparent 25% 28%,#252f38 28% 50%,transparent 50% 53%,#252f38 53% 75%,transparent 75% 78%,#252f38 78%);mask:linear-gradient(90deg,#000 44%,transparent 44% 56%,#000 56%) intersect,linear-gradient(#000 44%,transparent 44% 56%,#000 56%)}
-#siteToggle:hover{background:#ffdc5a}
+#ui:not(.in-campus) #siteToggle{display:none}
+#siteToggle svg{transition:transform .16s}
+#siteToggle:hover svg{transform:translateX(2px)}
 #campusnav,#controls #siteControls,#siteInfo{display:none}
-.in-campus #zones,.in-campus #stations,.in-campus #controls>.set:nth-child(2),.in-campus #controls>.set:nth-child(5),
-.in-campus #tools [data-act="layers"],.in-campus #tools [data-act="guide"],.in-campus #tools [data-act="overview"],
+.in-campus #zones,.in-campus #shortcuts #stations,.in-campus #controls>.set:nth-child(2),.in-campus #controls>.set:nth-child(5),
+.in-campus #tools [data-act="layers"],.in-campus #tools [data-act="guide"],.in-campus #shortcuts [data-act="overview"],
 .in-campus #info,.in-campus #strip{display:none}
 .in-campus #campusnav,.in-campus #controls #siteControls,.in-campus #siteInfo{display:flex;align-items:center}
 #campusnav{gap:3px;padding:5px}
@@ -33,11 +33,9 @@
 #tags .siteTag:after{content:'';position:absolute;height:6px;width:6px;border-radius:50%;background:#ffcd18;left:calc(50% + var(--shift) - 3.5px);top:calc(100% + var(--lift) + 16px);border:1px solid white;pointer-events:none}
 .in-campus #tools .switch{font-size:15px}
 .in-campus #alerts{top:152px}
-.in-campus #brand b{letter-spacing:1px}
 .in-campus #playstate{min-width:72px}
 #siteChase.on{font-weight:600}
 
-/* The title is anchored to the screen centre, independent of the widths on either side. */
 /* Keep the title on the screen centreline, with space on both sides for
    the longer of the two tool groups at every dashboard zoom level. */
 .displayTitle{top:0;height:61px;width:min(623px,100% - 1368px)}
@@ -45,31 +43,37 @@
 .compactNav .displayTitle h1{font-size:25px;letter-spacing:2.5px}
 .displayTitle h1{margin-top:1px;line-height:38px}
 .summaryKpis{top:68px}
-#tools .toolStart,#tools .toolEnd{display:contents}
-.has-board #tools{left:0;right:0;top:0;display:block;height:54px;padding:0;border:0;background:none;box-shadow:none;backdrop-filter:none;pointer-events:none}
-.has-board #tools .toolStart,.has-board #tools .toolEnd{position:absolute;display:flex;align-items:center;height:54px;gap:3px;padding:6px;top:0;pointer-events:auto}
-.has-board #tools .toolStart{left:279px}
-.has-board #tools .toolStart button{padding-inline:6px}
-.has-board #tools .toolEnd{right:0}
+/* Keep the path independent from the buttons that change views. */
+#ui:not(.has-board) #primary{margin-left:auto}
+#ui:not(.has-board) #tools{margin-left:0}
+.has-board:not(.in-campus) #primary{position:absolute;top:73px;left:0}
+.has-board:not(.in-campus) #shortcuts{height:43px;padding:4px}
+.has-board:not(.in-campus) #shortcuts>button{height:33px}
+.has-board #shortcuts>button{padding-inline:8px}
 .has-board #tools button{padding:0 10px;font-size:15px}
-.has-board #tools .switch{gap:7px;padding:0 9px}
-.has-board #tools .q{padding-left:10px;margin-left:4px}
-.has-board #tools #quality{margin-left:6px;min-width:83px;font-size:15px}
+.has-board #tools .switch{padding:0 4px}
+.has-board #tools .switch:before{width:24px;height:14px;background:radial-gradient(circle at 7px 7px,white 4.5px,transparent 5.7px),#cdd1d5}
+.has-board #tools .switch.on:before{background:radial-gradient(circle at 17px 7px,white 4.5px,transparent 5.7px),#f5bf00}
+.has-board #tools .q{padding-left:6px;margin-left:2px}
+.has-board #tools #quality{margin-left:5px;min-width:75px;font-size:15px;padding-left:9px}
 .has-board #tools [data-act="full"]{padding:0 7px}
-.has-board .brand{height:54px;min-width:265px}
-.has-board .brand svg{width:36px;height:36px}
-.has-board .brand small{margin-top:2px}
-.has-board.compactNav .brand{min-width:0;width:202px;gap:8px;padding:6px 9px}
-.has-board.compactNav .brand b{font-size:18px}
-.has-board.compactNav .brand small{display:none}
-.has-board.compactNav #tools .toolStart{left:210px}
-.has-board.compactNav #tools .toolStart button{padding-inline:5px}
-.has-board.compactNav #tools .switch:before{display:none}
-.has-board.compactNav #tools button{padding:0 8px;font-size:14px}
-.has-board.compactNav #tools .switch.on{color:#18232a;background:#ffcf25}
-.has-board.compactNav #tools .q{margin-left:2px;padding-left:6px}
+.compactNav #top{gap:8px}
+.compactNav #place{padding-right:11px}
+.compactNav #brand{font-size:15px;gap:6px}
+.compactNav #brand svg{width:31px;height:31px}
+.compactNav #locationTrail{font-size:15px;margin-left:5px;padding-left:7px}
+.compactNav #locationTrail button{padding-inline:2px}
+.compactNav #locationTrail li:before{margin-inline:4px 6px}
+/* Keep all five levels legible beside the centered title at 100% UI size. */
+.has-board.compactNav #place:has(li:nth-child(5)) #brand:after{display:none}
+.has-board.compactNav #locationTrail:has(li:nth-child(5)){font-size:14px}
+.has-board.compactNav #locationTrail:has(li:nth-child(5)) button{padding-inline:1px}
+.has-board.compactNav #locationTrail:has(li:nth-child(5)) li:before{margin-inline:3px 4px}
+.compactNav #shortcuts>button{padding-inline:6px;font-size:14px;gap:4px}
+.compactNav:not(.in-campus) #tools .switch:before{display:none}
+.compactNav:not(.in-campus) #tools .switch.on{color:#18232a;background:#ffcf25}
+.compactNav #tools button{font-size:14px}
 .has-board.compactNav #tools #quality{min-width:73px;font-size:14px;padding-left:8px;margin-left:3px}
-.has-board.compactNav #siteToggle:before{display:none}
 .has-board #alerts{top:151px}
 
 /* A single optional VIN strip replaces the station rail during a replay. */

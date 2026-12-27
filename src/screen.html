@@ -13,7 +13,7 @@
 <div id="shade"></div>
 <section id="studio" hidden aria-label="整车精检">
   <header>
-    <div class="studio-name"><b>EV<span>04</span></b><div><strong>整车精检</strong><small>VEHICLE INSPECTION</small></div></div>
+    <div class="studio-name"><b>EV<span>04</span></b><nav aria-label="精检位置"><ol class="trail" id="studioTrail"></ol></nav></div>
     <button id="studioClose" type="button" title="退出精检 (Esc)"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>返回大屏</button>
   </header>
   <div class="studio-caption" aria-live="polite">
@@ -152,41 +152,47 @@
     </aside>
   </section>
   <section id="top">
-    <button class="white brand" id="brand" title="车间信息和操作说明" aria-expanded="false">
-      <svg viewBox="0 0 40 40"><rect width="40" height="40" rx="7" fill="#ffcc14"/><path d="M12 29V10l6 20V10l7 20V10 M28 22l3 9" fill="none" stroke="#21242a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span><b>新能源整车工厂 <i></i></b><small>良夜工业 · EV MANUFACTURING</small></span>
-    </button>
-    <nav id="tools" class="white">
-      <div class="toolStart white">
-      <button id="siteToggle" data-act="campus" title="厂区与总装切换 (0)">进入总装</button>
-      <button class="dark" data-act="overview">整线总览</button>
-      <button id="studioOpen" data-act="studio" aria-controls="studio" title="查看整车、内饰、轮组与三电模型 (I)">整车精检</button>
-      <button class="switch" data-act="tour">导演巡游</button>
+    <div id="place" class="white">
+      <button id="brand" title="工厂信息和界面缩放" aria-label="新能源整车工厂，信息和界面缩放" aria-controls="about" aria-expanded="false">
+        <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="7" fill="#ffcc14"/><path d="M12 29V10l6 20V10l7 20V10 M28 22l3 9" fill="none" stroke="#21242a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>新能源整车工厂</span>
+      </button>
+      <nav aria-label="当前位置" aria-live="polite" aria-atomic="true"><ol class="trail" id="locationTrail"><li><span aria-current="location">厂区鸟瞰</span></li></ol></nav>
+    </div>
+    <div id="primary">
+      <nav id="shortcuts" class="white" aria-label="快捷操作">
+        <button id="siteToggle" data-act="campus" title="前往双线总装车间 (0)">进入总装<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6"/></svg></button>
+        <button id="stations" aria-expanded="false" aria-controls="menu">工位选择</button>
+        <div id="menu" class="white pop" hidden>
+          <div id="lineChoice"><button data-line="0">A 线 · 主装</button><button data-line="1">B 线 · 并行</button></div>
+          <div id="choices"></div>
+        </div>
+        <button data-act="overview">整线总览</button>
+        <button id="studioOpen" data-act="studio" aria-controls="studio" title="查看整车、内饰、轮组与三电模型 (I)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 2H3a1 1 0 0 0-1 1v4m11-5h4a1 1 0 0 1 1 1v4M2 13v4a1 1 0 0 0 1 1h4m6 0h4a1 1 0 0 0 1-1v-4"/><circle cx="10" cy="10" r="3.4"/></svg>整车精检</button>
+      </nav>
+      <div id="hubControls" class="white" hidden>
+        <button data-act="wheel" id="hubView">轮毂特写</button><button data-act="replay" id="hubReplay">重播拧紧</button><span id="hubStatus"></span>
       </div>
-      <div class="toolEnd white">
+    </div>
+    <nav id="tools" class="white" aria-label="视图设置">
+      <button class="switch" data-act="tour">导演巡游</button>
       <button class="switch" data-act="roof">屋架</button>
       <button class="switch" data-act="layers">车间分层</button>
       <button class="switch" data-act="guide">工艺说明</button>
       <button class="switch on" data-act="board">数据看板</button>
       <label class="q">画质<select id="quality" aria-label="画质"><option value="2">精细</option><option value="1">均衡</option><option value="0">流畅</option></select></label>
       <button data-act="full" title="切换全屏 (F)" aria-label="全屏"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
-      </div>
     </nav>
     <div class="subnav">
-      <button class="white" id="stations" aria-expanded="false"><span>☰ 工位</span><span id="stationName"></span><span class="plus">＋</span></button>
       <nav id="zones" class="white" aria-label="车间分区"></nav>
       <nav id="campusnav" class="white" aria-label="厂区分区"></nav>
     </div>
-    <div id="menu" class="white pop" hidden><div id="lineChoice"><button data-line="0">A 线 · 主装</button><button data-line="1">B 线 · 并行</button></div><div id="choices"></div></div>
     <div id="about" class="white pop" hidden>
       <h3 id="aboutTitle">纯电总装车间</h3><label class="uiSize">界面缩放 <input type="range" id="uiSize" min="70" max="100" value="81" aria-label="界面缩放"><output id="uiZoom">81%</output></label><p id="aboutText">172 米双线厂房 · 24 台机械臂<br>每条线 8 个工位，节拍 75 秒。看板使用模拟数据，按所选产线显示。</p>
       <dl><dt>左键拖动</dt><dd>旋转车间</dd><dt>右键拖动</dt><dd>平移视角</dd><dt>滚轮</dt><dd>缩放</dd><dt id="aboutPick">双击工位</dt><dd id="aboutAction">进入单机</dd><dt>0</dt><dd>切换厂区与总装</dd><dt>空格</dt><dd>暂停或播放</dd><dt>I</dt><dd>整车精检</dd><dt>F / H</dt><dd>全屏 / 纯净</dd></dl>
     </div>
   </section>
   <aside id="sitePanel" class="panel" aria-label="厂区运行数据" hidden></aside>
-  <div id="hubControls" class="white" hidden>
-    <button data-act="wheel" id="hubView">轮毂特写</button><button data-act="replay" id="hubReplay">重播拧紧</button><span id="hubStatus"></span>
-  </div>
   <div id="layerPanel" class="white" hidden>
     <h3>车间分层 <button data-act="layers" title="关闭">×</button></h3>
     <div id="layers"></div>
