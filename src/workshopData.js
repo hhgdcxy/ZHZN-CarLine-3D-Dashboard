@@ -1,14 +1,14 @@
 import {TAKT,span,clamp,pad,serial,readLine} from './simulation.js'
 import {SHIFT,wallTime,stamp,lossTime,labelVin} from './telemetry.js'
-import {SECTORS,HALLS,chargeConnected} from './campusPlan.js'
+import {SECTORS,HALLS,chargeConnected,deckSlot} from './campusPlan.js'
 import {SLOT,handover,upstream,PAINT_LEVEL,TRANSFER,crossingDistance,crossingTimes} from './flow.js'
-import {pressPose,pressCycle,weldPose,weldPoint,paintPass,E_POINTS} from './process.js'
+import {pressPose,pressCycle,weldPose,paintPass,E_POINTS} from './process.js'
 import {inspection,rackMap,rackLabel,rackPose,shippingPose,fanPose,plantFeed,storagePose,STORAGE} from './equipment.js'
 import {powerPose,powerUnit,powerCode,RUN_DOWN} from './powerline.js'
 import {chargeStatus,stationPower,chargeKW} from './charging.js'
 import {lapPoint,lapSpec,mod} from './routes.js'
 import {pvPower} from './sitePanel.js'
-import {mainStep,WORKSHOPS} from './workshopPlan.js'
+import {mainStep,WORKSHOPS,partLabel,detailPhase,paintBands,weldSchedule,lapPhases} from './workshopPlan.js'
 
 const pct=n=>Math.round(100*n)+'%'
 const mm=n=>Math.round(n*1000)
@@ -43,8 +43,7 @@ export function workshopCycle(s,stats,campus){
   const id=s.campus,i=stepAt(s),lane=s.shopLane,line=stats.lines[lane]
   let duration=TAKT,phase=line.phase,stages=stageNames(id,i,lane)
   // Only an explicit keyframe request changes both the clock and the viewpoint.
-  const highlight={step:i,at:WORKSHOPS[id].steps[i].phase,plug:null}
-  if(id===2&&s.shopPart!=null)highlight.at=weldPoint(i,s.shopPart).phase
+  const highlight={step:i,at:detailPhase(id,i,s.shopPart),plug:null}
   if(id===5&&i===0&&s.shopPart!=null){
     const rack=rackPose(line)
     if(s.shopPart===rack.to)highlight.at=65
@@ -53,7 +52,10 @@ export function workshopCycle(s,stats,campus){
   if(id===5&&i===7)highlight.at=crossingTimes[lane]
   let toWallPoint=q=>wallTime(line.cycle*TAKT-SHIFT.bias[lane]+q,s.stops,lane)
   let title='本轮工艺'
-  const start=p=>q=>s.t-p+q
+  const start=p=>{
+    const origin=s.t-p
+    return q=>origin+q
+  }
   if(id===1){
     phase=pressPose(s.t,lane).phase;duration=pressCycle
     toWallPoint=start(phase);title='单次冲压'
@@ -112,7 +114,28 @@ export function workshopCycle(s,stats,campus){
       previous.push({time,label:e.label,when:stamp(time),stage:e.index})
     }
   }
-  return {duration,phase,entries,current,held,previous,title,highlight,from:when(0),at:occurrence}
+  // A drag must stay on this unit, even when the trace starts midway
+  // through the B line or the operator has left an A-line hold unresolved.
+  const linked=HALLS.includes(id)&&id!==1
+  const seek=q=>{
+    const point=clamp(q,0,duration-.001)
+    if(!linked)return occurrence(point)
+    const t=toWallPoint(point)
+    if(!Number.isFinite(t))return s.stops.find(h=>h.end==null)?.start??s.t
+    return Math.max(0,t)
+  }
+  return {duration,phase,entries,current,held,previous,title,highlight,from:when(0),at:occurrence,seek}
+}
+
+// A click on a diagram is a request to show a physical event. Resolve the
+// actual line clock, not an interpolated chart pixel or an unrelated station.
+export function markerTarget(s,stats,campus,n){
+  const id=s.campus
+  const shopStep=id===1?n+1:id===3?1:stepAt(s)
+  const shopPart=id===1||id===8?null:n
+  const cycle=workshopCycle({...s,shopStep,shopPart},stats,campus)
+  const time=id===8?cycle.at(lapPhases[campus.testCars[shopStep].lane][n]):cycle.highlight.time
+  return {shopStep,shopPart,time}
 }
 
 function chart(title,unit,fn,range,now,max,labels,actual){
@@ -125,7 +148,7 @@ function chart(title,unit,fn,range,now,max,labels,actual){
 // One vertical edge for each completed squeeze, including simultaneous guns.
 const weldCharts=WORKSHOPS[2].steps.map((_,i)=>{
   const max=E_POINTS*4,values=[0],positions=[0]
-  const end=Array.from({length:max},(_,n)=>weldPoint(i,n).finished).sort((a,b)=>a-b)
+  const end=weldSchedule[i].map(p=>p.finished).sort((a,b)=>a-b)
   end.forEach((v,n)=>{positions.push(v/TAKT,v/TAKT);values.push(n,n+1)})
   positions.push(1);values.push(max)
   return {title:'单元累计焊次',unit:'次',max,positions,values,labels:['0 s',TAKT+' s']}
@@ -150,7 +173,10 @@ function production(s,stats,campus,cycle){
     return {...result,headline:k.name,
       metrics:[['滑块开度',closed,'mm'],['同步压机',3,'台'],['单线冲次',60/pressCycle,'次/分'],['送料行程',Math.round(k.travel*100),'%']],
       rows:[k.blade>0?'剪切中':move?'送卷':'待切',k.name,k.name,k.name,move?'移送中':'辊道待命'],
-      map:['模具闭合行程','开模 2,100 mm',3,['P-01','P-02','P-03'].map(label=>[label,k.closure])],
+      map:['模具闭合行程','选压机定格',3,['拉延下行','闭模保压','同步送料'].map((stage,n)=>{
+        const label=WORKSHOPS[1].steps[n+1].code
+        return [label,k.closure,label+' · '+stage,s.shopStep===n+1]
+      }),'marker'],
       facts:['联动参数',[['当前动作',k.name],['剪刃下移',mm(.062*k.blade)+' mm'],['滑块基准高度',mm(k.slide)+' mm'],['送料联锁',k.closure>0?'闭锁':move?'允许送料':'等待移送']]],
       chart:chart(i===0?'剪刃行程':'滑块开度','mm',q=>{const k=pressPose(q);return mm(i===0?.062*k.blade:k.lift)},pressCycle,u,i===0?62:2100)}
   }
@@ -163,7 +189,7 @@ function production(s,stats,campus,cycle){
       rows:cells.map(c=>hold?'联锁':c.live?c.live+' 把通电':c.count+' / '+count),
       map:['焊钳进度',step.code+' · 选点定格',7,current.tools.flatMap((k,index)=>Array.from({length:E_POINTS},(_,a)=>{
         const n=index*E_POINTS+a
-        const available=Number.isFinite(cycle.at(weldPoint(i,n).phase))
+        const available=Number.isFinite(cycle.at(weldSchedule[i][n].phase))
         return [String(a+1),k.count>a?1:k.point===a&&k.fire?.5:0,'焊钳 '+(index+1)+' · 第 '+(a+1)+' 点',s.shopPart===n,!available]
       })),'weld'],
       facts:['焊接工件',[['当前车号',label],['夹紧焊钳',current.tools.filter(k=>k.opening<.0001).length+' / 4'],['本单元通电',current.live+' 把'],['焊点位置','左右门槛翻边']]],
@@ -176,8 +202,12 @@ function production(s,stats,campus,cycle){
     return {...result,headline:i===2?scan:hold?'联锁等待':i===0&&k.spraying?'表面处理':work.coating,
       metrics:[['色漆覆盖',+(k.coverage*100).toFixed(1),'%'],['工作喷头',!hold&&k.spraying?nozzleCount:0,'个'],['光检往返',Math.round(50*(verify.forward+verify.back)),'%'],['喷涂工位',2,'座']],
       rows:[hold?'联锁等待':k.spraying?'预处理':t>=62?'移送中':k.label,work.coating,scan],
-      map:['色漆覆盖分段','车尾 → 车头',12,Array.from({length:12},(_,j)=>[String(j+1),clamp(k.coverage*12-j)])],
-      facts:['工件参数',[['当前车号',serial(line,SLOT.paint+1+i,l)],['色漆横梁',mm(k.x)+' mm'],['检查架位置',mm(verify.at)+' mm'],['工件状态',t>=62?'车身移送':'工位锁定']]],
+      map:['色漆覆盖分段','车尾 → 车头 · 选段定格',12,paintBands.map(({at,x},j)=>[
+        String(j+1),clamp(k.coverage*12-j),partLabel(id,j)+' · '+mm(x)+' mm',s.shopPart===j,!Number.isFinite(cycle.at(at))
+      ]),'marker'],
+      facts:[s.shopPart!=null?partLabel(id,s.shopPart):'工件参数',[['当前车号',serial(line,SLOT.paint+1+i,l)],['色漆横梁',mm(k.x)+' mm'],
+        s.shopPart!=null?['距选段中心',mm(Math.abs(k.x-paintBands[s.shopPart].x))+' mm']:['检查架位置',mm(verify.at)+' mm'],
+        ['工件状态',t>=62?'车身移送':'工位锁定']]],
       chart:i===2?chart('光检扫描进度','%',q=>{const m=inspection(readLine(q));return Math.round(50*(m.forward+m.back))},TAKT,t,100):
         chart('色漆覆盖曲线','%',q=>+(paintPass(readLine(q).p).coverage*100).toFixed(1),TAKT,t,100)}
   }
@@ -222,9 +252,10 @@ function production(s,stats,campus,cycle){
   return {...result,
     metrics:[['装配行程',Math.round(k.depth*100),'%'],tips,['锁付完成',k.ready?k.limit:0,'/ '+k.limit],['线体节拍',TAKT,'s']],
     rows:hold?Array(5).fill('联锁等待'):[k.scanActive?'扫描中':k.clamp===1?'已夹紧':t>=62?'转序中':'定位中',pctLift,pctLift,Math.round(progress*100)+'%',test],
-    map:caseStep?['模组入箱','2 排 × 4 组',4,Array.from({length:8},(_,j)=>['M'+pad(j+1),k.depth])]:
+    map:caseStep?['模组入箱','点选模组 · 2 排 × 4 组',4,Array.from({length:8},(_,j)=>
+      ['M'+pad(j+1),k.depth,partLabel(id,j,i)+' · 吸盘下放',s.shopPart===j,!Number.isFinite(cycle.highlight.time)]),'marker']:
       [drive?'端盖八轴':'箱盖十轴',(s.shopPart==null?'点轴号查看':pad(s.shopPart+1)+' 轴特写')+' · '+(k.ready?'已锁付':pct(progress)),drive?4:5,pattern,'driver'],
-    facts:[s.shopPart!=null?'第 '+pad(s.shopPart+1)+' 轴锁付':i===4?'终检参数':scan?'定位参数':'装配参数',[['配套车号',labelVin(powerUnit(line,i))],...parameters]],
+    facts:[s.shopPart!=null?partLabel(id,s.shopPart,i)+(i===3?'锁付':''):i===4?'终检参数':scan?'定位参数':'装配参数',[['配套车号',labelVin(powerUnit(line,i))],...parameters]],
     chart:i===4&&drive?chart('空载试转速度','rpm',q=>+powerPose(readLine(q),id).rpm.toFixed(1),TAKT,t,30,null,+k.rpm.toFixed(1)):
       i===3?chart('套筒转速','rpm',q=>+powerPose(readLine(q),id).driverRPM.toFixed(1),TAKT,t,42,null,+k.driverRPM.toFixed(1)):
       scan?chart('扫描行程','mm',q=>mm(powerPose(readLine(q),id).scanX+1.52),TAKT,t,3040):
@@ -261,27 +292,32 @@ function ancillary(s,stats,campus,cycle){
   if(id===7){
     const k=shippingPose(t,i),deck=campus.carriers[i]
     const map=Array.from({length:6},(_,j)=>{
-      const col=j%3,occupied=i!==2||j>=3||col===2
-      return [(j>=3?'下':'上')+(col+1),!occupied?0:col<k.checked?1:.5,occupied?'已装载':'待装位']
+      const {column,occupied,upper}=deckSlot(i,j)
+      return [(upper?'上':'下')+(column+1),!occupied?0:column<k.checked?1:.5,
+        partLabel(id,j)+' · '+(occupied?'已装载':'空位'),s.shopPart===j]
     })
     const done=map.filter(c=>c[1]===1).length
     return {...common,headline:k.state,
       metrics:[['已装车',loaded,'/ '+capacity],['剩余运力',capacity-loaded,'台'],['待发车',queued,'台'],['本车核验',done,'/ '+deck.loaded]],
       rows:campus.carriers.map((c,j)=>c.loaded+'/6 · '+(shippingPose(t,j).scanning?'扫描':'停靠')),
-      map:['双层装载位','绿 已核 · 黄 待核',3,map],
-      facts:['扫描架位置',[['当前动作',k.state],['纵向行程',(k.along+7.8).toFixed(2)+' m'],['已扫车位',k.checked*2+' / 6'],['空余位置',6-deck.loaded+' 个']]],
+      map:['双层装载位','点选车位 · 绿 已核',3,map,'marker'],
+      facts:[s.shopPart==null?'扫描架位置':partLabel(id,s.shopPart),[s.shopPart==null?['当前动作',k.state]:
+        ['装载状态',deckSlot(i,s.shopPart).occupied?'已装载':'空位'],['纵向行程',(k.along+7.8).toFixed(2)+' m'],['已扫车位',k.checked*2+' / 6'],['空余位置',6-deck.loaded+' 个']]],
       chart:chart('核验行程','m',q=>+(shippingPose(q,0).along+7.8).toFixed(2),42,k.phase,15.6)}
   }
   if(id===8){
     const poses=campus.testCars.map(c=>lapPoint(t+c.offset,c.lane))
     const p=poses[i],lane=campus.testCars[i].lane
     const speed=k=>+(3.6*k.speed).toFixed(1)
-    const distance=mod(p.odometer,p.length)
-    const n=clamp(Math.floor(20*distance/p.length),0,19)
+    const distance=p.distance
+    const fraction=+(20*distance/p.length).toFixed(7)
+    const n=clamp(Math.ceil(fraction)-1,0,19)
     return {...common,headline:p.sector,
       metrics:[['瞬时车速',speed(p),'km/h'],['完整圈次',p.lap,'圈'],['本圈用时',+p.within.toFixed(1),'s'],['转向角',+(p.steer*180/Math.PI).toFixed(1),'°']],
       rows:poses.map(k=>speed(k)+' km/h'),
-      map:['单圈里程',distance.toFixed(0)+' / '+p.length.toFixed(0)+' m',10,Array.from({length:20},(_,j)=>[String((j+1)*5),j<n?1:0,'里程 '+(j+1)*5+'%',j===n])],
+      map:['单圈里程',distance.toFixed(0)+' / '+p.length.toFixed(0)+' m',10,lapPhases[lane].map((_,j)=>[
+        String((j+1)*5),clamp(fraction-j),'里程 '+(j+1)*5+'% · '+(p.length*(j+1)/20).toFixed(1)+' m',j===n
+      ]),'marker'],
       facts:['试车记录',[['当前区段',p.sector],['运行里程',(p.odometer/1000).toFixed(3)+' km'],['单圈用时',p.period.toFixed(2)+' s'],['距计时线',(p.length-distance).toFixed(1)+' m']]],
       chart:chart('单圈速度','km/h',q=>speed(lapPoint(q,lane)),p.period,p.within,60)}
   }
@@ -294,8 +330,11 @@ function ancillary(s,stats,campus,cycle){
     map:['光伏供车占比','仅计直流补能',10,Array.from({length:10},(_,j)=>[String((j+1)*10),clamp(feed.solarShare*10-j)])]}
   if(i===2){
     return {...base,headline:'储能'+ess.status,
-      map:['八舱剩余电量','均衡调度',4,campus.containers.map((_,j)=>['E'+pad(j+1),ess.soc,'E'+pad(j+1)+' · '+(ess.energy/STORAGE.units).toFixed(1)+' kWh'])],
-      facts:['储能调度',[['当前电量',ess.energy.toFixed(1)+' kWh'],['额定容量',STORAGE.capacity+' kWh'],['交流侧功率',Math.abs(ess.power).toFixed(1)+' kW'],['每舱容量',STORAGE.capacity/STORAGE.units+' kWh']]],
+      map:['八舱剩余电量','选舱查看 · 均衡调度',4,campus.containers.map((_,j)=>['E'+pad(j+1),ess.soc,
+        partLabel(id,j)+' · '+(ess.energy/STORAGE.units).toFixed(1)+' kWh',s.shopPart===j]),'container'],
+      facts:s.shopPart==null?['储能调度',[['当前电量',ess.energy.toFixed(1)+' kWh'],['额定容量',STORAGE.capacity+' kWh'],['交流侧功率',Math.abs(ess.power).toFixed(1)+' kW'],['每舱容量',STORAGE.capacity/STORAGE.units+' kWh']]]:
+        [partLabel(id,s.shopPart),[['单舱电量',(ess.energy/STORAGE.units).toFixed(1)+' kWh'],['单舱容量',STORAGE.capacity/STORAGE.units+' kWh'],
+          [ess.power?'交流侧'+ess.status:'交流侧功率',(Math.abs(ess.power)/STORAGE.units).toFixed(1)+' kW'],['散热风机',ess.power?'4 台运行':'待机']]],
       chart:chart('储能荷电状态','%',q=>+(100*storagePose(t-cycle.phase+q).soc).toFixed(2),86400,cycle.phase,100,['00:00','24:00'])}
   }
   if(s.shopStep>=0&&i<2){

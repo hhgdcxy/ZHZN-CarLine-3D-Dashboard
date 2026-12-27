@@ -9,7 +9,7 @@ import {STATIONS,TAKT,readLine,vin} from '../src/simulation.js'
 import {lineAt,command,SHIFT} from '../src/telemetry.js'
 import {siteStats} from '../src/sitePanel.js'
 import {WORKSHOPS,shopLink,shopHash,workshopShot,mainStep,detailShot,partLabel} from '../src/workshopPlan.js'
-import {workshopData,workshopCycle} from '../src/workshopData.js'
+import {workshopData,workshopCycle,markerTarget} from '../src/workshopData.js'
 import {powerPose,powerUnit,POWER_X,DATUM,boltPattern,RUN_DOWN} from '../src/powerline.js'
 import {rackPose,rackMap,inspection,shippingPose,fanPose,plantFeed,storagePose,STORAGE} from '../src/equipment.js'
 import {pressPose,paintPass,weldPose,weldPoint} from '../src/process.js'
@@ -104,6 +104,101 @@ test('All 276 weld, rack and socket links round-trip and keep the station as the
   for(const hash of ['#shop-10/B/4/axis/00','#shop-11/B/4/axis/09','#shop-05/A/1/rack/13/1',
     '#shop-05/B/2/rack/1/1','#shop-02/A/2/weld/0/5','#shop-02/A/1/weld/2/8','#shop-02/A/1/rack/1/2'])
     assert.equal(shopLink(hash),null)
+})
+
+test('66 detail links restore the selected paint band, module, deck position and storage container',()=>{
+  const found=new Set()
+  for(const [id,steps,count] of [[3,[1],12],[7,[0,1,2],6],[9,[2],8],[10,[1],8]]){
+    for(const step of steps)for(const lane of HALLS.includes(id)?[0,1]:[0])for(let part=0;part<count;part++){
+      const hash=shopHash(id,step,lane,null,part)
+      assert.deepEqual(shopLink(hash),{id,lane,step,part})
+      found.add(hash)
+      const {s,stats}=context(id,96,step,lane)
+      const selected={...s,shopPart:part}
+      const trail=locationTrail(selected)
+      assert.equal(trail.at(-1).label,partLabel(id,part,step))
+      assert.equal(trail.at(-2).to,'shopStation')
+      const data=workshopData(selected,stats,campus)
+      assert.equal(data.map[3][part][3],true)
+      if(id===9){
+        const [at]=detailShot(id,step,part,stats.lines[0])
+        const box=campus.containers[part].box.getWorldPosition(new Vector3())
+        near(at[0],box.x);near(at[1],box.y)
+        near(parseFloat(data.facts[1][0][1])*8,storagePose(s.t).energy,.401)
+      }
+    }
+  }
+  assert.equal(found.size,66)
+  for(const hash of ['#shop-03/2/band/05','#shop-03/B/2/band/13','#shop-07/2/bay/07','#shop-07/A/2/bay/1',
+    '#shop-09/1/ess/2','#shop-09/3/ess/9','#shop-10/B/4/module/8','#shop-10/B/2/module/0'])
+    assert.equal(shopLink(hash),null)
+})
+
+test('Diagram targets land on real motion, including an empty upper bay and the actual 3D module and paint head',()=>{
+  for(const lane of [0,1])for(const id of [1,3,10]){
+    const {s,stats,data}=context(id,108,-1,lane)
+    for(const n of data.map[3].keys()){
+      const {time,shopStep,shopPart}=markerTarget(s,stats,campus,n)
+      const {stats:after}=context(id,time,shopStep,lane)
+      const line=after.lines[lane]
+      if(id===1){
+        near(pressPose(time,lane).phase,WORKSHOPS[1].steps[n+1].phase)
+        assert.equal(shopStep,n+1)
+        assert.equal(shopPart,null)
+      }else{
+        const [target]=detailShot(id,shopStep,n,line)
+        assert.equal(shopPart,n)
+        if(id===3){
+          const b=campus.process.booths.find(b=>b.lane===lane&&b.x===0)
+          assert.ok(b.spray.visible)
+          near(paintPass(line.p).coverage,(n+.5)/12)
+          near(target[0],b.bridge.getWorldPosition(new Vector3()).x)
+        }else{
+          const row=campus.process.powerlines.find(c=>c.lane===lane&&c.id===id)
+          const pos=row.products[2].pieces[1].getWorldPosition(new Vector3())
+          near(pos.x+(n%4-1.5)*.682,target[0])
+          near(pos.y+(n<4?-.408:.408),target[1]);near(pos.z+.233,target[2])
+        }
+      }
+    }
+  }
+  for(let i=0;i<3;i++)for(let n=0;n<6;n++){
+    const {s,stats}=context(7,108,i)
+    const target=markerTarget(s,stats,campus,n)
+    const {stats:after}=context(7,target.time,i)
+    const pos=campus.carriers[i].bar.getWorldPosition(new Vector3())
+    const [at]=detailShot(7,i,n,after.lines[0])
+    near(pos.y,at[1])
+    assert.equal(campus.carriers[i].pulse.visible,true)
+    const data=workshopData({...s,t:target.time,shopPart:n},after,campus)
+    assert.equal(data.facts[1][0][1],i===2&&n<2?'空位':'已装载')
+  }
+})
+
+test('Every 5 percent of track distance resolves to the odometer, including the exact finish line',()=>{
+  for(const [step,car] of campus.testCars.entries())for(const t of [0,108,477.16,92000]){
+    const {s,stats}=context(8,t,step)
+    for(let j=0;j<20;j++){
+      const m=markerTarget(s,stats,campus,j)
+      assert.ok(m.time>=0)
+      const p=lapPoint(m.time+car.offset,car.lane)
+      near(p.distance/p.length,j===19?0:(j+1)/20)
+      const data=workshopData({...s,t:m.time},stats,campus)
+      assert.equal(data.map[3].filter(c=>c[1]===1).length,j===19?0:j+1)
+      if(j!==19)assert.equal(data.map[3][j][3],true)
+    }
+  }
+})
+
+test('Paint and module selections cannot advance A through an open interlock, and B stays available',()=>{
+  const stops=[{type:1,start:90,end:null}]
+  for(const id of [3,10])for(const lane of [0,1]){
+    const {s,stats,data}=context(id,103,1,lane,stops)
+    for(const [n,cell] of data.map[3].entries()){
+      assert.equal(cell[4],!lane)
+      assert.equal(Number.isFinite(markerTarget(s,stats,campus,n).time),!!lane)
+    }
+  }
 })
 
 test('Each spot-weld selection closes the real caps and centres the camera on the lit electrode',()=>{
@@ -289,6 +384,40 @@ test('All eleven destinations are on the tour. Ten dashboards have unique step l
   }
   for(const hash of ['#shop-10/Z/8','#shop-10/A/0','#shop-99','#shop-04','#shop-07/B','#shop-06/5'])assert.equal(shopLink(hash),null)
 })
+test('Dragging a curve stays on the current workpiece and respects unresolved and recorded stops',()=>{
+  for(const key in WORKSHOPS){
+    const id=+key
+    for(const lane of HALLS.includes(id)?[0,1]:[0])for(let idx=-1;idx<WORKSHOPS[id].steps.length;idx++){
+      for(const t of [0,108,200.17,61435.5]){
+        const s={campus:id,t,shopLane:lane,shopStep:idx,stops:[{start:92,end:104,type:1}]}
+        const before=siteStats(s,campus)
+        const cycle=workshopCycle(s,before,campus)
+        if(!cycle)continue
+        for(const fraction of [0,.08,.322,.651,.99,1]){
+          const cursor=fraction*cycle.duration
+          const after={...s,t:cycle.seek(cursor)}
+          assert.ok(Number.isFinite(after.t)&&after.t>=0)
+          const stats=siteStats(after,campus)
+          const next=workshopCycle(after,stats,campus)
+          const linked=id!==1&&HALLS.includes(id)
+          if(linked)assert.equal(stats.lines[lane].cycle,before.lines[lane].cycle)
+          const lower=linked&&lane&&before.lines[lane].cycle===0?SHIFT.bias[lane]:0
+          near(next.phase,Math.max(lower,Math.min(cursor,cycle.duration-.001)),.0001)
+        }
+      }
+    }
+  }
+  const stops=[{start:80,end:90,type:1},{start:120,end:null,type:2}]
+  for(const id of [2,3,5,10,11])for(const t of [110,140]){
+    const s={campus:id,t,shopStep:1,shopLane:0,stops}
+    const c=workshopCycle(s,siteStats(s,campus),campus)
+    near(c.seek(1),76)
+    near(c.seek(20),105)
+    near(c.seek(65),120)
+    near(c.seek(75),120)
+  }
+})
+
 test('Phase controls land on their own boundaries, including the B line press and a recorded stop',()=>{
   const released=command(218,command(108,[],2).stops,0)
   for(const id of [...HALLS,7,8,9,6])for(const lane of [0,1]){

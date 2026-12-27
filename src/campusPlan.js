@@ -48,6 +48,17 @@ export function sectorAnchor(i){
 export const chargingRows=[-26.25,-14]
 export const carparkRows=[-1.5,8,17.5,27,36.5]
 export const outboundY=[-18,2,22]
+// The deck drawing is read top then bottom, left to right. The tractor's
+// local X axis points north, in the direction of the verification scan.
+export function deckSlot(truck,n){
+  const upper=n<3,column=n%3
+  return {upper,column,along:(column-1)*5.25,z:upper?3.199:1.085,
+    occupied:!(truck===2&&upper&&column<2)}
+}
+export function storageBay(n){
+  const column=Math.floor(n/2),side=n%2?1:-1
+  return {column,side,x:(column-1.5)*13.569,y:-17.241+side*3.971}
+}
 export const trackStart=6.9
 export const pvModulesPerTable=20
 export const slotInUse=(row,n)=>(row*7+n*3)%13>1

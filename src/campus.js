@@ -4,7 +4,7 @@ import {fanPose,shippingPose,plantFeed} from './equipment.js'
 import {pvPower} from './sitePanel.js'
 import {createProcesses,rackCutaway} from './process.js'
 import {Vector3} from 'three'
-import {SECTORS,HALLS,sectorAnchor,slotInUse,chargeConnected,chargingRows,chargingBay,carparkRows,outboundY,trackStart,pvModulesPerTable} from './campusPlan.js'
+import {SECTORS,HALLS,sectorAnchor,slotInUse,chargeConnected,chargingRows,chargingBay,carparkRows,outboundY,deckSlot,storageBay,trackStart,pvModulesPerTable} from './campusPlan.js'
 import {lapPoint,rectangleRoute,mod} from './routes.js'
 import {paints,span,vin} from './simulation.js'
 import {WHEEL} from './fastening.js'
@@ -265,11 +265,12 @@ export function createCampus(parent,kit){
     })
     decks.push(deck)
     shade(tractor,1.418,0,.044,23.654,4.25)
-    for(const z of [1.085,3.199])for(const x of [-5.25,0,5.25]){
+    for(const slot of [3,4,5,0,1,2]){
+      const {along,z,occupied}=deckSlot(i,slot)
       occupancy.capacity++
       deck.capacity++
-      if(i===2&&z>2&&x<=0)continue
-      parked(tractor,x,0,z,0,108+occupancy.loaded,false)
+      if(!occupied)continue
+      parked(tractor,along,0,z,0,108+occupancy.loaded,false)
       occupancy.loaded++
       deck.loaded++
     }
@@ -344,15 +345,16 @@ export function createCampus(parent,kit){
     operations.push(t=>{rotor.rotation.z=fanPose(t,i).angle})
   }
   const containers=[]
-  for(let j=0;j<4;j++)for(const s of [-1,1]){
-    const box=item(power,'GridBattery',(j-1.5)*13.569,-17.241+s*3.971,.141,0,j<2?'#20b394':'#269ad2')
+  for(let n=0;n<8;n++){
+    const {column,x,y,side}=storageBay(n)
+    const box=item(power,'GridBattery',x,y,.141,0,column<2?'#20b394':'#269ad2')
     const blades=[],meters=[]
     for(const dir of [-1,1]){
       for(const k of [-1,1])blades.push(item(box,'ContainerFan',dir*3.903+.719*k,0,4.318))
       for(const k of [-1,0,1])meters.push(item(box,'StorageLevel',k*2.347-.228,dir*1.827,2.302))
     }
     containers.push({box,blades,meters})
-    if(j!==0)part(power,'Operator',(j-1.5)*13.569,-11.31,.145,.432)
+    if(column!==0&&side>0)part(power,'Operator',x,-11.31,.145,.432)
   }
   for(const s of [-1,1])sign(power,'room',s<0?'ESS   /   储能站':'COOLING   /   冷却水站',s*21.888,-26.943,1.931,10.336,.993)
   const bus=item(power,'SubstationBus',0,-3.966,.141)

@@ -49,7 +49,8 @@ function mount(root,id){
       <section class="panel wsProfile">
         <header><h2 id="wsChartTitle"></h2><span id="wsChartHint"></span></header>
         <div class="wsBig"><strong id="wsNow"></strong> <b id="wsUnit"></b><span id="wsNowPhase"></span></div>
-        <svg role="img" viewBox="0 0 282 76">
+        <div class="wsPlot">
+        <svg role="img" viewBox="0 0 282 76" preserveAspectRatio="none">
           <defs><linearGradient id="wsGradient" x2="0" y2="100%"><stop stop-color="#ffcb20" stop-opacity=".37"/><stop offset="1" stop-color="#ffcb20" stop-opacity=".005"/></linearGradient></defs>
           <path d="M5 8H277M5 39H277M5 70H277" stroke="#c1e8fb36" stroke-dasharray="3 5"/>
           <path id="wsShade" fill="url(#wsGradient)"/>
@@ -57,6 +58,8 @@ function mount(root,id){
           <path id="wsCursor" stroke="#ecffff" stroke-dasharray="3 3"/>
           <circle id="wsPoint" r="4" stroke="#182d32" stroke-width="1.2" fill="#f8ffff"/>
         </svg>
+        <input id="wsScrub" type="range" min="0" step="any" title="拖动曲线定格动作，方向键微调">
+        </div>
         <div class="wsLegend"><span></span><span>● 当前值</span><span></span></div>
       </section>
       <section class="panel wsReadings"><header><h2 id="wsTitle"></h2><span>仿真数据</span></header>
@@ -94,7 +97,7 @@ function drawDiagram(id,[title,hint,cols,cells,action='']){
     if(action){
       cell.disabled=!!disabled
       if(disabled)cell.title+=' · 联锁期间尚未到达'
-      cell.setAttribute('aria-label',action==='driver'?'查看第 '+(i+1)+' 轴套筒':(action==='weld'?'定格 ':'查看 ')+tip)
+      cell.setAttribute('aria-label',action==='driver'?'查看第 '+(i+1)+' 轴套筒':(action==='weld'||action==='marker'?'定格 ':'查看 ')+tip)
       cell.setAttribute('aria-pressed',String(!!active))
     }
   })
@@ -122,8 +125,17 @@ function drawChart(data){
   $('wsPoint').setAttribute('cy',height(c.level))
   const legend=line.closest('section').querySelector('.wsLegend')
   set(legend.firstElementChild,c.labels[0])
+  set(legend.children[1],cycle?'↔ 拖动定格':'● 当前值')
   set(legend.lastElementChild,c.labels[1])
   line.parentNode.setAttribute('aria-label',c.title+' · 当前 '+num(c.level,c.unit))
+  const range=$('wsScrub')
+  range.hidden=!cycle
+  if(cycle){
+    range.max=String(cycle.duration)
+    range.value=String(cycle.phase)
+    range.setAttribute('aria-label',c.title+' · 工艺时间定位')
+    range.setAttribute('aria-valuetext',elapsed+' · '+cycle.current.label+' · '+num(c.level,c.unit))
+  }
 }
 function durationText(x,length){
   if(length>=86400)return String(Math.floor(x/3600)).padStart(2,'0')+':'+String(Math.floor(x/60)%60).padStart(2,'0')
@@ -218,7 +230,7 @@ export function createWorkshopBoard(campus){
 }
 export function workshopBar(s,data){
   const where=SECTORS[s.campus].name+(HALLS.includes(s.campus)?(s.shopLane?' · B 线':' · A 线'):'')
-  const view=s.roof?'厂房外观':s.shopStep<0?'区域全景':data.step.name+(s.shopPart!=null?' · '+partLabel(s.campus,s.shopPart):'')
+  const view=s.roof?'厂房外观':s.shopStep<0?'区域全景':data.step.name+(s.shopPart!=null?' · '+partLabel(s.campus,s.shopPart,s.shopStep):'')
   const action=data.summary??data.headline
   return '<span>仿真时钟 <b>'+stamp(s.t)+'</b></span><span>'+where+' <b>'+view+'</b></span><span>当前 <b>'+action+'</b></span>'+
     '<span>点击设备定位 · 选择时间轴阶段暂停查看</span>'

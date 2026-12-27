@@ -42,7 +42,8 @@ export function lapPoint(time,lane=0){
   const entry=clamp((q-straight+.42)/.84)
   const exit=clamp(((q<.42?q+period/2:q)-period/2+.42)/.84)
   const steer=q<.42?1-exit:entry*(1-exit)
-  return {x,y,yaw,speed,odometer,steer:Math.atan2(2.96*steer,radius),
+  const distance=within===0?0:clamp(odometer-lap*length,0,length)
+  return {x,y,yaw,speed,odometer,distance,steer:Math.atan2(2.96*steer,radius),
     sector:q<straight?(side===1?'南直道':'北直道'):(side===1?'东弯道':'西弯道'),lap,within,period,length}
 }
 

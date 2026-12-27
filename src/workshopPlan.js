@@ -1,8 +1,10 @@
-import {SECTORS,HALLS,sectorCode,chargingBay,chargeShot,outboundY} from './campusPlan.js'
+import {SECTORS,HALLS,sectorCode,chargeShot,outboundY,deckSlot,storageBay} from './campusPlan.js'
 import {POWER_X,POWER_STEPS,powerCode,powerPose,boltPattern} from './powerline.js'
 import {CROSSING,crossingTimes} from './flow.js'
-import {weldPoint,E_POINTS} from './process.js'
-import {rackLabel} from './equipment.js'
+import {paintPass,weldPoint,E_POINTS} from './process.js'
+import {rackLabel,shippingPose} from './equipment.js'
+import {lapPoint,lapSpec} from './routes.js'
+import {readLine} from './simulation.js'
 
 // Station anchors, picking volumes and camera offsets use Blender coordinates.
 // Each card selects real equipment in the plant. The time ribbon is independent
@@ -75,6 +77,34 @@ export const WORKSHOPS={
 }
 export const isWorkshop=id=>!!WORKSHOPS[id]
 export const mainStep=id=>({1:1,2:1,3:1,5:3,6:0,7:0,8:0,9:0,10:1,11:2})[id]
+// Invert monotone displacements once. The spray head and scanner ease in and
+// out and the car slows in bends, so a fraction of time is not a position.
+function phaseAt(distance,lo,hi,target){
+  for(let i=0;i<44;i++){
+    const mid=(lo+hi)/2
+    if(distance(mid)<target)lo=mid
+    else hi=mid
+  }
+  return (lo+hi)/2
+}
+export const paintBands=Array.from({length:12},(_,j)=>{
+  const at=phaseAt(q=>paintPass(readLine(q).p).coverage,4,61,(j+.5)/12)
+  return {at,x:paintPass(readLine(at).p).x}
+})
+const bayPhases=Array.from({length:3},(_,j)=>phaseAt(q=>shippingPose(q,0).along,2,27,deckSlot(0,j).along))
+export const lapPhases=[0,1].map(lane=>{
+  const {length,period}=lapSpec(lane)
+  return Array.from({length:20},(_,j)=>j===19?period:
+    phaseAt(q=>lapPoint(q,lane).odometer,0,period,length*(j+1)/20))
+})
+export const weldSchedule=WORKSHOPS[2].steps.map((_,i)=>Array.from({length:4*E_POINTS},(_,n)=>weldPoint(i,n)))
+export function detailPhase(id,step,part){
+  if(part==null)return WORKSHOPS[id].steps[step].phase
+  if(id===2)return weldSchedule[step][part].phase
+  if(id===3)return paintBands[part].at
+  if(id===7)return bayPhases[part%3]
+  return WORKSHOPS[id].steps[step].phase
+}
 export function stationAt(id,index,lane,rack){
   const {at}=WORKSHOPS[id].steps[index]
   if(!HALLS.includes(id))return at
@@ -94,14 +124,38 @@ export function workshopShot(id,index,lane,rack,plug){
   if(id===5&&index<2&&!lane)offset[1]*=-1
   return [at,at.map((v,i)=>v+offset[i])]
 }
-export function partLabel(id,n){
+export function partLabel(id,n,step){
   if(id===2)return (Math.floor(n/E_POINTS)+1)+' 号钳 · 第 '+(n%E_POINTS+1)+' 点'
+  if(id===3)return '第 '+sectorCode(n+1)+' 喷涂段'
   if(id===5)return rackLabel(n)
+  if(id===7)return (n<3?'上':'下')+'层 '+(n%3+1)+' 号位'
+  if(id===9)return 'E'+sectorCode(n+1)+' 储能舱'
+  if(id===10&&step===1)return 'M'+sectorCode(n+1)+' 模组'
   return '第 '+sectorCode(n+1)+' 轴'
 }
 export function detailShot(id,index,n,line){
   const [cx,cy]=SECTORS[id].bounds
   const side=line.line?1:-1
+  if(id===3){
+    const at=[cx+paintBands[n].x,cy+side*8-.38,1.771]
+    return [at,[at[0]+(n<6?1:-1)*1.39,at[1]-3.91,2.618]]
+  }
+  if(id===7){
+    const {along,z,upper}=deckSlot(index,n)
+    const at=[180,outboundY[index]+along,z+.81]
+    return [at,[at[0]+7.55,at[1]-2.754,at[2]+(upper?2.35:1.055)]]
+  }
+  if(id===9){
+    const {x,y,side:face}=storageBay(n)
+    const at=[cx+x,cy+y,2.73]
+    return [at,[at[0]+5.81,at[1]+face*12.32,at[2]+7.02]]
+  }
+  if(id===10&&index===1){
+    const k=powerPose(line,id),face=n<4?-1:1
+    const x=(n%4-1.5)*.682,y=.408*face
+    const at=[cx+POWER_X[index]+x+k.shift,cy+side*8+y+k.partY,k.partZ+.233]
+    return [at,[at[0]+.583,at[1]+face*1.625,at[2]+.663]]
+  }
   if(id===2){
     const {pose,hand,side:face}=weldPoint(index,n)
     const [x]=WORKSHOPS[id].steps[index].at
@@ -135,6 +189,17 @@ export function shopLink(hash){
     if(id===5&&pin[4].toLowerCase()==='rack'&&step===0&&a<12&&b<3)return {id,lane,step,part:a*3+b}
     return null
   }
+  const area=/^#shop-(03|07|09|10)(?:\/([AB]))?\/([123])\/(band|bay|ess|module)\/(\d{1,2})$/i.exec(hash)
+  if(area){
+    const id=+area[1],lane=area[2]?.toUpperCase()==='B'?1:0,step=+area[3]-1
+    const kind=area[4].toLowerCase(),part=+area[5]-1
+    if(HALLS.includes(id)!==!!area[2]||part<0)return null
+    if(id===3&&step===1&&kind==='band'&&part<paintBands.length||
+       id===7&&kind==='bay'&&part<6||
+       id===9&&step===2&&kind==='ess'&&part<8||
+       id===10&&step===1&&kind==='module'&&part<8)return {id,lane,step,part}
+    return null
+  }
   const driver=/^#shop-(10|11)\/([AB])\/4\/axis\/(\d{1,2})$/i.exec(hash)
   if(driver){
     const id=+driver[1],lane=driver[2].toUpperCase()==='B'?1:0,axis=+driver[3]-1
@@ -155,6 +220,10 @@ export function shopHash(id,step,lane,plug=null,part=null){
   if(id===6&&plug!=null&&step===Math.floor(plug/20))return '#shop-06/plug/'+sectorCode(plug+1)
   let sub=''
   if(part!=null){
+    if(id===3&&step===1)sub='/band/'+sectorCode(part+1)
+    if(id===7)sub='/bay/'+sectorCode(part+1)
+    if(id===9&&step===2)sub='/ess/'+sectorCode(part+1)
+    if(id===10&&step===1)sub='/module/'+sectorCode(part+1)
     if(id===2)sub='/weld/'+(Math.floor(part/E_POINTS)+1)+'/'+(part%E_POINTS+1)
     if(id===5&&step===0)sub='/rack/'+sectorCode(Math.floor(part/3)+1)+'/'+(part%3+1)
     if((id===10||id===11)&&step===3)sub='/axis/'+sectorCode(part+1)

@@ -53,7 +53,7 @@ export function locationTrail(s){
       if(HALLS.includes(s.campus))add(s.shopLane?'B 线':'A 线','shopLine')
       if(s.shopPart!=null){
         add(focus.code+' '+focus.name,'shopStation')
-        return finish(partLabel(s.campus,s.shopPart))
+        return finish(partLabel(s.campus,s.shopPart,s.shopStep))
       }
       return finish(focus.code+' '+focus.name)
     }

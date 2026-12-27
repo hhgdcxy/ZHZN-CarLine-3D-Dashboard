@@ -37,7 +37,7 @@
 #wsCells .on{background:#3cd1be2d;border-color:#55e5d560;color:#84f8de;box-shadow:none}
 #wsCells .mid{background:linear-gradient(90deg,#d5af3238 var(--filled),#efc75b0d 0);color:var(--sun);border-color:#ffc55864}
 #wsCells .target{outline:1.5px solid var(--sun);outline-offset:0}
-#workshopBoard #wsCells :is([data-driver],[data-rack],[data-weld]):is(:enabled:hover,.target){background:#ffd335;color:#10232e;font-weight:700}
+#workshopBoard #wsCells button:is(:enabled:hover,.target){background:#ffd335;color:#10232e;font-weight:700}
 #workshopBoard[data-room="6"] #wsCells .mid{background:#d5af3238}
 #workshopBoard[data-room="6"] #wsCells button:nth-child(n+21):nth-child(-n+30){margin-top:5px}
 #workshopBoard[data-room="3"] #wsCells{padding-block:21px}
@@ -46,7 +46,14 @@
 .wsBig strong{font:700 31px var(--wsnum);color:var(--sun)}
 .wsBig b{font:600 15px var(--wsnum)}
 .wsBig span{margin-left:auto;font:16px var(--wsnum);color:var(--mint)}
-.wsProfile svg{display:block;width:calc(100% - 20px);height:77px;margin:auto}
+.wsPlot{position:relative;margin:0 10px}
+.wsPlot svg{display:block;width:100%;height:77px}
+#wsScrub{position:absolute;inset:0;margin:0;padding:0;width:100%;height:100%;appearance:none;opacity:0;cursor:ew-resize;touch-action:none;pointer-events:auto}
+#wsScrub::-webkit-slider-thumb{appearance:none;width:10px;height:100%}
+#wsScrub::-moz-range-thumb{width:10px;height:100%;border:0}
+.wsPlot:has(:focus-visible){outline:2px solid var(--sun);outline-offset:2px}
+.wsPlot:has(#wsScrub:not([hidden]):hover) #wsPoint{fill:var(--sun);stroke:#fff}
+.wsPlot:has(#wsScrub:not([hidden]):hover)+.wsLegend span:nth-child(2){color:var(--sun)}
 .wsLegend{font-size:13px;color:#bacdd4;display:flex;justify-content:space-between;padding:2px 14px 10px}
 .wsLegend span:nth-child(2){color:#edf5f6}
 .wsReadings dl,.wsHistory #wsRecords{padding:4px 13px 8px}

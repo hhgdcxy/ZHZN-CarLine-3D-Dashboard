@@ -5,7 +5,7 @@ import {pickTrace,pickComponentTrace,traceVisit,traceStrip} from './trace.js'
 import {SECTORS,HALLS,PARK_TOUR,sectorCode} from './campusPlan.js'
 import {WORKSHOPS,isWorkshop,mainStep,shopLink,shopHash} from './workshopPlan.js'
 import {createWorkshopBoard,workshopBar} from './workshop.js'
-import {workshopCycle} from './workshopData.js'
+import {workshopCycle,markerTarget} from './workshopData.js'
 import {lapPoint} from './routes.js'
 import {siteStats,siteBar,siteRows,panelTitle} from './sitePanel.js'
 import {createAerialBoard,aerialBar} from './aerial.js'
@@ -362,6 +362,19 @@ function seekShop(d){
   syncClock()
   if(still)focusShop(still.step,s.shopLane,still.plug,.55,s.shopPart)
 }
+function scrubProfile(el,key){
+  const s=state
+  if(!isWorkshop(s.campus)||s.trace)return
+  const cycle=workshopCycle(s,siteStats(s,world.campus),world.campus)
+  if(!cycle)return
+  const {phase,duration}=cycle
+  const delta=duration>=86400?60:duration>=600?1:.05
+  const point=key?({ArrowLeft:phase-delta,ArrowRight:phase+delta,ArrowDown:phase-delta,ArrowUp:phase+delta,
+    Home:0,End:duration})[key]:Number(el.value)
+  if(!Number.isFinite(point))return
+  s.t=cycle.seek(point);s.tour=false;s.playing=false
+  refresh()
+}
 function area(index,angle=0,duration=1.45,keepTour=false){
   if(index===4&&!keepTour){setZone(0);return}
   const s=state
@@ -629,20 +642,21 @@ function interactions(){
       syncShopLink();refresh();return
     }
     if(d.equipment!==undefined){closePop();focusShop(+d.equipment);refresh();return}
-    if(d.weld!==undefined){
-      const shopStep=state.shopStep<0?mainStep(2):state.shopStep
-      const s={...state,shopStep,shopPart:+d.weld}
-      const {time}=workshopCycle(s,siteStats(s,world.campus),world.campus).highlight
-      if(!Number.isFinite(time))return
+    if(d.weld!==undefined||d.marker!==undefined){
+      const n=+(d.weld??d.marker)
+      const {time,shopStep,shopPart}=markerTarget(state,siteStats(state,world.campus),world.campus,n)
+      if(!Number.isFinite(time)||time<0)return
       closePop()
       state.t=time;state.playing=false;syncClock()
-      focusShop(shopStep,state.shopLane,null,.51,+d.weld)
+      focusShop(shopStep,state.shopLane,null,.51,shopPart)
+      if(state.campus===8&&n===19)notice('本圈已完成，车辆通过计时线。')
       refresh();return
     }
-    if(d.driver!==undefined||d.rack!==undefined){
+    if(d.driver!==undefined||d.rack!==undefined||d.container!==undefined){
       closePop()
-      const part=+(d.driver??d.rack)
-      focusShop(d.driver!==undefined?3:0,state.shopLane,null,.61,part===state.shopPart?null:part)
+      const part=+(d.driver??d.rack??d.container)
+      const step=d.driver!==undefined?3:d.container!==undefined?2:0
+      focusShop(step,state.shopLane,null,.61,step===state.shopStep&&part===state.shopPart?null:part)
       refresh();return
     }
     if(d.socket!==undefined){closePop();focusShop(+d.socket<20?0:1,state.shopLane,+d.socket);refresh();return}
@@ -730,6 +744,15 @@ function interactions(){
   $('quality').onchange=e=>{engine.size(+e.target.value);dirty=true}
   $('uiSize').oninput=e=>{text('uiZoom',e.target.value+'%');size()}
   $('speed').onchange=e=>{state.speed=+e.target.value;refresh()}
+  $('workshopBoard').addEventListener('input',e=>{
+    if(e.target.id==='wsScrub')scrubProfile(e.target)
+  })
+  $('workshopBoard').addEventListener('keydown',e=>{
+    if(e.target.id==='wsScrub'&&/^(Arrow(Left|Right|Up|Down)|Home|End)$/.test(e.key)){
+      e.preventDefault()
+      scrubProfile(e.target,e.key)
+    }
+  })
   $('scrub').addEventListener('input',e=>{
     if(state.trace){
       state.t=clamp(state.trace.from+Number(e.target.value),state.trace.from,state.trace.end)
