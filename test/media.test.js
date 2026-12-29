@@ -2,10 +2,12 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync,readdirSync} from 'node:fs'
 import {rawData} from '../src/render.js'
+import {SECTORS} from '../src/campusPlan.js'
 
-// Match the two committed video streams to the Blender timelines. These files
+// Match the committed video streams to the Blender timelines. These files
 // are conventional, non-fragmented MP4, with one silent AVC video track each.
 const videos=[
+  ['Workshops_0001-2400.mp4',1920,1080,2400],
   ['EV00_0001-1349.mp4',1920,1080,1349],
   ['FN60_0001-0428.mp4',1280,720,428]
 ]
@@ -31,6 +33,40 @@ for(const [name,width,height,frames] of videos)test(name+' has a complete 30 fps
     bytes+=size
   }
   assert.equal(bytes,file.readUInt32BE(data-4)-8)
+})
+
+test('Workshop subtitles cover 42 shots without gaps and identify each sector at its first frame',()=>{
+  const cues=readFileSync('preview/Workshops_0001-2400.srt','utf8').trim().replaceAll('\r','').split('\n\n')
+  function frameAt(code){
+    assert.match(code,/^00:[0-5]\d:[0-5]\d,\d{3}$/)
+    const [,minutes,seconds,millis]=code.split(/[:,]/).map(Number)
+    const ms=(60*minutes+seconds)*1000+millis
+    const frame=Math.round(ms*30/1000)
+    assert.equal(Math.round(frame*1000/30),ms,'Cue falls between video frames')
+    return frame
+  }
+  assert.equal(cues.length,42)
+  const chapters=[]
+  let next=0
+  for(const [i,cue] of cues.entries()){
+    const lines=cue.split('\n')
+    assert.equal(lines.length,3)
+    assert.equal(lines[0],String(i+1))
+    const [from,to]=lines[1].split(' --> ').map(frameAt)
+    assert.equal(from,next)
+    assert.ok(to>from)
+    next=to
+    const [sector,action]=lines[2].split(' · ')
+    const id=sector.slice(0,2)
+    assert.equal(sector,id+' '+SECTORS[Number(id)].name)
+    assert.ok(action?.trim())
+    if(chapters.at(-1)?.[0]!==id)chapters.push([id,from+1])
+  }
+  assert.equal(next,2400)
+  assert.deepEqual(chapters,[
+    ['10',1],['11',451],['01',901],['02',1081],['03',1261],
+    ['05',1471],['06',1891],['07',1981],['08',2161],['09',2281]
+  ])
 })
 
 test('Local README links resolve and the offline page embeds its models',async()=>{
