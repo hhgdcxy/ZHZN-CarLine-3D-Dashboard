@@ -1082,7 +1082,12 @@ async function start(){
     document.querySelector('#loader b').textContent='整车精检'
     document.querySelector('#loader span').textContent='加载整车与部件模型…'
   }
-  const assets=await readAssets()
+  const track=document.querySelector('.loadTrack i'),message=document.querySelector('#loader span')
+  const assets=await readAssets((loaded,total)=>{
+    track.style.animation='none'
+    track.style.width=100*loaded/total+'%'
+    message.textContent=loaded<total?'正在加载模型 '+loaded+' / '+total:'正在布置设备与产线…'
+  })
   world=createLayout()
   showAerial=createAerialBoard(world.campus)
   showWorkshop=createWorkshopBoard(world.campus)

@@ -1,0 +1,20 @@
+# Replace the hostname in both places before publishing.
+serverAddr = "gateway.example.com"
+serverPort = 443
+loginFailExit = false
+auth.method = "token"
+auth.tokenSource.type = "file"
+auth.tokenSource.file.path = "/etc/frp/token"
+auth.additionalScopes = ["HeartBeats", "NewWorkConns"]
+transport.protocol = "wss"
+transport.tls.enable = true
+transport.tls.useSystemCa = true
+transport.tls.serverName = "gateway.example.com"
+log.level = "info"
+
+[[proxies]]
+name = "carline-web"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 18831
+remotePort = 28831

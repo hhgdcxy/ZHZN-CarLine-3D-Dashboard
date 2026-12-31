@@ -6,6 +6,8 @@
   "scripts":{
     "dev":"node serve.mjs",
     "build":"node build.mjs",
+    "build:web":"node build.mjs && node deploy/build-web.mjs",
+    "check:web":"node deploy/check.mjs",
     "test":"node --test test/*.test.js",
     "model:prepare":"node model/rebuild.mjs",
     "model:build":"node model/rebuild.mjs --run"

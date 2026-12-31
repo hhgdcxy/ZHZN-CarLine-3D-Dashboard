@@ -7,14 +7,21 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {STATIONS} from './simulation.js'
 const PI=Math.PI
 export async function rawData(key,files=globalThis.EV04_FILES){
-  const compressed=files?.[key]
-  if(!compressed)return (await fetch('./assets/'+key+'.glb')).arrayBuffer()
-  // Direct writes avoid allocating an intermediate JS array for each GLB.
-  const binary=atob(compressed)
-  const data=new Uint8Array(binary.length)
-  for(let i=0;i<binary.length;i++)data[i]=binary.charCodeAt(i)
-  const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))
-  return new Response(stream).arrayBuffer()
+  const file=files?.[key]
+  let stream
+  if(typeof file==='string'){
+    // The self-contained HTML embeds the same compressed bytes as base64.
+    const binary=atob(file)
+    const data=new Uint8Array(binary.length)
+    for(let i=0;i<binary.length;i++)data[i]=binary.charCodeAt(i)
+    stream=new Blob([data]).stream()
+  }else{
+    const response=await fetch(file?.url??'./assets/'+key+'.glb',file?{integrity:file.integrity}:undefined)
+    if(!response.ok)throw Error(key+' 模型下载失败 (HTTP '+response.status+')')
+    if(!file)return response.arrayBuffer()
+    stream=response.body
+  }
+  return new Response(stream.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 }
 // Combine the materials of each Blender part into vertex data. A single draw batch can now
 // display all 24 forearms or all body colours while preserving metal / roughness differences.
@@ -38,10 +45,12 @@ function finishGeometry(node,groups){
   g.rotateX(PI*.5)
   groups[glass?m.opacity<.4?'clear':'glass':'solid'].push(g)
 }
-export async function readAssets(){
+export async function readAssets(onLoad){
   const library={}
   const loader=new GLTFLoader()
-  await Promise.all(['distance','vehicle','machines','facilities','structure','mech_detail','car_detail','powertrain','interior','inspection','line_equipment','marriage','hall_detail','campus_site','campus_hall','campus_transport','campus_body','campus_weld','campus_stamp','campus_paint','campus_infra','power_shop','plant_tools','extras','wheel_detail','cradle'].map(async key=>{
+  const keys=['distance','vehicle','machines','facilities','structure','mech_detail','car_detail','powertrain','interior','inspection','line_equipment','marriage','hall_detail','campus_site','campus_hall','campus_transport','campus_body','campus_weld','campus_stamp','campus_paint','campus_infra','power_shop','plant_tools','extras','wheel_detail','cradle']
+  let loaded=0
+  await Promise.all(keys.map(async key=>{
     const gltf=await loader.parseAsync(await rawData(key),'')
     gltf.scene.updateMatrixWorld(true)
     for(const child of gltf.scene.children){
@@ -53,6 +62,7 @@ export async function readAssets(){
         return {geo,type}
       })
     }
+    onLoad?.(++loaded,keys.length)
   }))
   return library
 }

@@ -1,5 +1,7 @@
 # 新能源汽车整车厂 · 3D 数字孪生大屏
 
+**[在线打开厂区鸟瞰](https://carline.zhaohengime.com.cn/)**　·　[进入双线总装](https://carline.zhaohengime.com.cn/#assembly)　·　[查看动力电池装配](https://carline.zhaohengime.com.cn/#shop-10/A)　·　[部署、更新与回退](deploy/README.md)
+
 从厂区鸟瞰进入 11 个分区。沿两条产线观察冲压、焊装、涂装和总装，也可以跟一套电池或电驱从上料走到整车下线。每个分区有自己的看板和可暂停、回看的工艺动画。网页使用本地仿真数据，Blender 源工程可继续编辑。
 
 [观看十区工艺巡览 · 80 秒 · 1080p](preview/Workshops_0001-2400.mp4)　·　[下载中文字幕](preview/Workshops_0001-2400.srt)　·　[下载 Blender 源文件](纯电总装车间.blend)
@@ -8,29 +10,29 @@
 
 十区巡览为无声视频，含 42 个镜头。将 MP4 和同名 SRT 下载到同一目录，用支持外挂字幕的播放器打开，即可查看各分区和工序名。
 
-**直接体验**　[下载单文件大屏](https://raw.githubusercontent.com/hhgdcxy/ZHZN-CarLine-3D-Dashboard/feature/factory-model-detail/index.html) 并保存为 `index.html`，或下载仓库 ZIP 后解压，用近期版本的 Chrome 或 Edge 打开 [index.html](index.html)。模型和脚本已内嵌，支持断网运行。无需安装 Blender 或 Node.js。页面需要 WebGL 2 和浏览器的 gzip 解压支持。
+**离线使用**　[下载单文件大屏](https://raw.githubusercontent.com/hhgdcxy/ZHZN-CarLine-3D-Dashboard/feature/factory-model-detail/index.html) 并保存为 `index.html`，或下载仓库 ZIP 后解压，用近期版本的 Chrome 或 Edge 打开 [index.html](index.html)。模型和脚本已内嵌，支持断网运行。无需安装 Blender 或 Node.js。页面需要 WebGL 2 和浏览器的 gzip 解压支持。
 
 ![新能源整车厂区鸟瞰，Blender 渲染](preview/Campus.png)
 
 ## 快速看三个动作
 
-启动本机服务后可用下表链接直达。双击离线版时，把链接里的 `#` 和后面的路径加到地址末尾即可。路径定位设备，打开后点「动作定格」查看该设备的关键时刻。
+点击下表链接可直接打开在线版的对应工位。双击离线版时，把链接里的 `#` 和后面的路径加到地址末尾即可。路径定位设备，打开后点「动作定格」查看该设备的关键时刻。
 
 | 入口 | 在大屏上试一试 |
 | --- | --- |
-| [焊装 B 线 · 2 号钳第 4 点](http://127.0.0.1:4276/#shop-02/B/2/weld/2/4) | 左侧每一行对应一把焊钳。点任意焊点，观察上下电极压住门槛翻边并通电，右侧显示本单元累计焊次。 |
-| [电池 A 线 · 箱盖第 3 轴](http://127.0.0.1:4276/#shop-10/A/4/axis/03) | 点「动作定格」查看转速和拧入深度。点「锁付」再播放，观察滚花套筒转动、螺栓旋入和退枪。点「配套追溯」查看同一车号的装配过程。 |
-| [缓存 B 线 · 双层交叉](http://127.0.0.1:4276/#shop-05/B/8) | B 线降层后横穿，A 线从上层通过。切换 A、B 线并分别定格，比较两台滑橇在交叉点的标高。 |
+| [焊装 B 线 · 2 号钳第 4 点](https://carline.zhaohengime.com.cn/#shop-02/B/2/weld/2/4) | 左侧每一行对应一把焊钳。点任意焊点，观察上下电极压住门槛翻边并通电，右侧显示本单元累计焊次。 |
+| [电池 A 线 · 箱盖第 3 轴](https://carline.zhaohengime.com.cn/#shop-10/A/4/axis/03) | 点「动作定格」查看转速和拧入深度。点「锁付」再播放，观察滚花套筒转动、螺栓旋入和退枪。点「配套追溯」查看同一车号的装配过程。 |
+| [缓存 B 线 · 双层交叉](https://carline.zhaohengime.com.cn/#shop-05/B/8) | B 线降层后横穿，A 线从上层通过。切换 A、B 线并分别定格，比较两台滑橇在交叉点的标高。 |
 
 | 电池模组入箱 | 电驱转子合装 |
 | --- | --- |
-| [![电池模组入箱](preview/InsertCells.webp)](http://127.0.0.1:4276/#shop-10/A/2) | [![电驱转子合装](preview/InsertRotor.webp)](http://127.0.0.1:4276/#shop-11/B/3) |
+| [![电池模组入箱](preview/InsertCells.webp)](https://carline.zhaohengime.com.cn/#shop-10/A/2) | [![电驱转子合装](preview/InsertRotor.webp)](https://carline.zhaohengime.com.cn/#shop-11/B/3) |
 | **门槛点焊** | **色漆覆盖** |
 | ![焊钳压紧和通电](preview/WeldTip.webp) | ![色漆边界随喷头推进](preview/Coating.webp) |
 
 ## 整车精检
 
-在总装或厂区顶部点「整车精检」，也可按 `I`。精检期间生产仿真暂停。左上路径显示当前机位，点「整车精检」回到前视，点「厂区鸟瞰」直达首页。点「返回大屏」或按 `Esc`，回到原先的工位、镜头和播放状态。启动本机服务后可[直接打开精检](http://127.0.0.1:4276/#studio)，离线版也支持在地址后加 `#studio`。
+在总装或厂区顶部点「整车精检」，也可按 `I`。精检期间生产仿真暂停。左上路径显示当前机位，点「整车精检」回到前视，点「厂区鸟瞰」直达首页。点「返回大屏」或按 `Esc`，回到原先的工位、镜头和播放状态。可[直接打开精检](https://carline.zhaohengime.com.cn/#studio)，离线版也支持在地址后加 `#studio`。
 
 ![整车精检棚拍，前灯透镜、车身漆面、轮组和座舱](preview/EV04.webp)
 
@@ -49,7 +51,7 @@
 
 ## 厂区鸟瞰大屏
 
-**首页默认显示厂区鸟瞰。** 打开 [全厂运行看板](http://127.0.0.1:4276/) 或双击离线版 `index.html`，即可看到全厂、顶部指标和两侧看板。原来的 `#campus` 链接仍可使用。
+**首页默认显示厂区鸟瞰。** 打开 [全厂运行看板](https://carline.zhaohengime.com.cn/) 或双击离线版 `index.html`，即可看到全厂、顶部指标和两侧看板。原来的 `#campus` 链接仍可使用。
 
 **左上角显示当前位置。** 金色下划线标出当前层级。点路径中任一上级名称即可返回，点「厂区鸟瞰」回到首页。旁边的「进入总装 →」和「整车精检」是快捷入口。右上角集中放置「导演巡游」、看板和画质等设置。
 
@@ -57,7 +59,7 @@
 
 点扭矩柱形图中的一根柱子，路径会标明拧紧工具和轴号。点最近下线的车号，路径会标明产线和车号，点「班次详情」返回列表。
 
-常驻总装屏可直接打开 [总装车间](http://127.0.0.1:4276/#assembly)，离线版同样支持 `#assembly`。返回鸟瞰后再刷新会停留在首页。
+常驻总装屏可直接打开 [总装车间](https://carline.zhaohengime.com.cn/#assembly)，离线版同样支持 `#assembly`。返回鸟瞰后再刷新会停留在首页。
 
 标题贴顶居中，标题下方汇总两条总装线的本班下线、时段达成、最近一小时下线和一次通过率。时段达成以本班截至当前的应产量为分母，一次通过率按已下线车数加权。交班后，分母为零的指标暂时显示「—」。
 
@@ -86,21 +88,21 @@
 
 连播会压缩等待时间，顶部和右侧显示各片段对应的设备读数，底栏另列仿真时钟。焊装、涂装、电池和电驱的片段在各自车间内跟随同一车号。开屏前的动作没有回放画面，遇到这种情况会从首台可完整回放的车辆开始。A 线发生联锁后只播放可到达的片段。点「导演巡游」仍然可以自动切换全厂分区。
 
-可直接打开 [B 线第 6 段喷涂](http://127.0.0.1:4276/#shop-03/B/2/band/06)、[发运三号通道上层空位](http://127.0.0.1:4276/#shop-07/3/bay/01)、[第 8 舱风机及电量](http://127.0.0.1:4276/#shop-09/3/ess/08) 和 [B 线第 8 个模组吸盘](http://127.0.0.1:4276/#shop-10/B/2/module/08)。储能舱按同一策略均分充放电功率。
+可直接打开 [B 线第 6 段喷涂](https://carline.zhaohengime.com.cn/#shop-03/B/2/band/06)、[发运三号通道上层空位](https://carline.zhaohengime.com.cn/#shop-07/3/bay/01)、[第 8 舱风机及电量](https://carline.zhaohengime.com.cn/#shop-09/3/ess/08) 和 [B 线第 8 个模组吸盘](https://carline.zhaohengime.com.cn/#shop-10/B/2/module/08)。储能舱按同一策略均分充放电功率。
 
 | 分区 | 设备、数据与渲染图 |
 | --- | --- |
-| [01 冲压车间](http://127.0.0.1:4276/#shop-01/A/2) | 两条线共 6 台压机。观察[开卷剪切](preview/Coil.webp)、[闭模成形](preview/Press.png)和[同步送料](preview/PressTransfer.webp)，查看剪刃和滑块行程。 |
-| [02 焊装车间](http://127.0.0.1:4276/#shop-02/A/2) | [6 个单元、24 台机械臂](preview/Weld.png)。每把焊钳有 7 个焊点。两条线可分别定位 84 次通电，联锁期间尚未发生的焊点不可快进。 |
-| [03 涂装车间](http://127.0.0.1:4276/#shop-03/A/2) | 表面处理、[色漆喷涂](preview/Paint.png)与[光廊检查](preview/PaintCheck.webp)。看板显示喷头位置、车身覆盖率和正反两次扫描进度。 |
-| [04 双线总装](http://127.0.0.1:4276/#assembly) | 172 米厂房，两条线各 8 个工位。可切换单机、跟随工件、查看报表。[巡检人员](preview/Operator.webp) · [厂内物流](preview/Forklift.webp) |
-| [05 车身缓存](http://127.0.0.1:4276/#shop-05/B/2) | [货架](preview/Buffer.png)共 72 个库位，配有两台[堆垛机](preview/RackExchange.webp)。点击库位查看占用和取放任务。还可查看[转台降层](preview/RotaryLift.webp)、[双层交叉](preview/Crossing.webp)和[出库升降](preview/Lift.webp)。 |
-| [06 补能车场](http://127.0.0.1:4276/#shop-06/plug/01) | 100 个待发车位和 40 个直流充电位。33 辆车[接枪](preview/Charge.webp)，其余为[空闲桩](preview/Pedestal.webp)。点枪位查看电量、充电功率和剩余时间。 |
-| [07 装车发运](http://127.0.0.1:4276/#shop-07/3) | [3 辆双层轿运车](preview/Dispatch.webp)共 18 个装载位，已装 16 辆。[扫描架](preview/Loading.webp)沿车长核对每一列，上下层空位单独统计。 |
-| [08 试车环道](http://127.0.0.1:4276/#shop-08/4) | 四辆试验车分内外圈行驶。选车跟随并查看速度、转角、圈次和里程。内外圈单圈里程约为 707 和 733 米。[测试站](preview/Track.webp) |
-| [09 能源中心](http://127.0.0.1:4276/#shop-09/3) | 查看两台[冷却塔风机](preview/Utilities.webp)的实时转速、[储能舱](preview/ESS.webp)的荷电状态、[光伏阵列](preview/Solar.webp)出力与补能用电。 |
-| [10 动力电池](http://127.0.0.1:4276/#shop-10/A/2) | [双线电池装配](preview/BatteryHall.webp)依次完成箱体扫描、8 个模组入箱、汇流排落位、[十轴锁付](preview/LidTools.webp)和接触检测。可点轴号跟随[单个套筒](preview/PackSocket.webp)。 |
-| [11 电驱装配](http://127.0.0.1:4276/#shop-11/B/3) | [双线电驱装配](preview/DriveHall.webp)依次完成壳体定位、定子入壳、转子合装、[端盖八轴拧紧](preview/DriveSocket.webp)与[空载试转](preview/MotorTest.webp)。 |
+| [01 冲压车间](https://carline.zhaohengime.com.cn/#shop-01/A/2) | 两条线共 6 台压机。观察[开卷剪切](preview/Coil.webp)、[闭模成形](preview/Press.png)和[同步送料](preview/PressTransfer.webp)，查看剪刃和滑块行程。 |
+| [02 焊装车间](https://carline.zhaohengime.com.cn/#shop-02/A/2) | [6 个单元、24 台机械臂](preview/Weld.png)。每把焊钳有 7 个焊点。两条线可分别定位 84 次通电，联锁期间尚未发生的焊点不可快进。 |
+| [03 涂装车间](https://carline.zhaohengime.com.cn/#shop-03/A/2) | 表面处理、[色漆喷涂](preview/Paint.png)与[光廊检查](preview/PaintCheck.webp)。看板显示喷头位置、车身覆盖率和正反两次扫描进度。 |
+| [04 双线总装](https://carline.zhaohengime.com.cn/#assembly) | 172 米厂房，两条线各 8 个工位。可切换单机、跟随工件、查看报表。[巡检人员](preview/Operator.webp) · [厂内物流](preview/Forklift.webp) |
+| [05 车身缓存](https://carline.zhaohengime.com.cn/#shop-05/B/2) | [货架](preview/Buffer.png)共 72 个库位，配有两台[堆垛机](preview/RackExchange.webp)。点击库位查看占用和取放任务。还可查看[转台降层](preview/RotaryLift.webp)、[双层交叉](preview/Crossing.webp)和[出库升降](preview/Lift.webp)。 |
+| [06 补能车场](https://carline.zhaohengime.com.cn/#shop-06/plug/01) | 100 个待发车位和 40 个直流充电位。33 辆车[接枪](preview/Charge.webp)，其余为[空闲桩](preview/Pedestal.webp)。点枪位查看电量、充电功率和剩余时间。 |
+| [07 装车发运](https://carline.zhaohengime.com.cn/#shop-07/3) | [3 辆双层轿运车](preview/Dispatch.webp)共 18 个装载位，已装 16 辆。[扫描架](preview/Loading.webp)沿车长核对每一列，上下层空位单独统计。 |
+| [08 试车环道](https://carline.zhaohengime.com.cn/#shop-08/4) | 四辆试验车分内外圈行驶。选车跟随并查看速度、转角、圈次和里程。内外圈单圈里程约为 707 和 733 米。[测试站](preview/Track.webp) |
+| [09 能源中心](https://carline.zhaohengime.com.cn/#shop-09/3) | 查看两台[冷却塔风机](preview/Utilities.webp)的实时转速、[储能舱](preview/ESS.webp)的荷电状态、[光伏阵列](preview/Solar.webp)出力与补能用电。 |
+| [10 动力电池](https://carline.zhaohengime.com.cn/#shop-10/A/2) | [双线电池装配](preview/BatteryHall.webp)依次完成箱体扫描、8 个模组入箱、汇流排落位、[十轴锁付](preview/LidTools.webp)和接触检测。可点轴号跟随[单个套筒](preview/PackSocket.webp)。 |
+| [11 电驱装配](https://carline.zhaohengime.com.cn/#shop-11/B/3) | [双线电驱装配](preview/DriveHall.webp)依次完成壳体定位、定子入壳、转子合装、[端盖八轴拧紧](preview/DriveSocket.webp)与[空载试转](preview/MotorTest.webp)。 |
 
 [全厂剖视](preview/Cutaway.webp)可查看七个生产区域、八段高架连廊和[北区进料区](preview/Inbound.webp)。园区道路有双向物流车辆和[感应道闸](preview/Gate.webp)。连续车序通过涂装与缓存间的两层输送线，A 线标高 9.340 米，B 线在转向时下沉至 6.617 米。
 
@@ -188,6 +190,8 @@ npm run dev
 ```
 
 浏览器打开 [http://127.0.0.1:4276/](http://127.0.0.1:4276/)。服务仅监听本机并返回构建后的单文件页面。修改源码后需重新构建并刷新。可用 `PORT` 环境变量改端口。
+
+运行 `npm run build:web` 会同时生成离线单文件和用于部署的 `dist/carline/<版本号>/site/`。在线版按内容给脚本、样式和 26 个模型文件命名，浏览器只需重新下载发生变化的资源。发布后运行 `npm run check:web`，可核对线上内容与本地构建是否一致。详见[部署说明](deploy/README.md)。
 
 | 路径 | 内容 |
 | --- | --- |

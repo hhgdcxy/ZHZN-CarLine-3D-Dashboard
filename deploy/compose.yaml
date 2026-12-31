@@ -1,0 +1,58 @@
+name: carline
+services:
+  web:
+    image: carline-web:${CARLINE_TAG:?set CARLINE_TAG}
+    container_name: carline-frontend
+    pull_policy: never
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${CARLINE_PORT:-18831}:8080"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777,noexec,nosuid
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  tunnel:
+    image: ${CARLINE_FRPC_IMAGE:?set CARLINE_FRPC_IMAGE}
+    container_name: carline-frpc
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    network_mode: host
+    user: "1000:1000"
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    volumes:
+      - type: bind
+        source: ${CARLINE_FRPC_CONFIG:?absolute path to carline frpc.toml}
+        target: /etc/frp/frpc.toml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${CARLINE_FRPC_TOKEN_FILE:?absolute path to the existing FRP token file}
+        target: /etc/frp/token
+        read_only: true
+        bind:
+          create_host_path: false
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "3"
